@@ -1,0 +1,49 @@
+{
+  "_comment": "Settings for src/audit.py. Add a new heading here when an institute uses one the audit does not know. Headings are matched in lower case with extra spaces removed.",
+
+  "placement_columns": {
+    "branch_or_program": ["branch", "program", "programme", "course", "stream"],
+    "department": ["department", "dept"],
+    "company": ["placed in company", "placed company", "name of company", "company", "company name", "recruiter"],
+    "pay": ["pay package in lpa", "pay package", "package", "ctc", "ctc in lpa", "salary"]
+  },
+
+  "alumni_columns": {
+    "uuid": ["uuid"],
+    "program": ["program name", "program"],
+    "batch": ["batch", "graduation year"],
+    "company": ["current company", "company"],
+    "designation": ["current designation", "designation"]
+  },
+
+  "expected_degree_words": ["b.tech", "btech", "b. tech", "b.tech."],
+  "pay_expected_range_lpa": [1, 40],
+  "batch_year_range": [1950, 2026],
+
+  "known_offer_tags": ["P", "I+PPO", "I + PPO", "P&I", "off campus", "NQT"],
+
+  "placeholder_values": ["others", "other", "na", "n/a", "none", "nil", "-", "--", ".", "not applicable", "freelance", "freelancer", "freelancing", "self employed", "self-employed", "freelance | self-employed", "stealth startup", "unemployed", "student"],
+
+  "education_words": ["university", "college", "institute of", "school of", "iit ", "nit "],
+  "founder_words": ["founder", "owner", "proprietor", "entrepreneur"],
+  "other_program_prefixes": ["bachelor of", "master of", "masters in", "ba ", "bba", "mba", "pgdm", "diploma"],
+
+  "legal_suffixes": ["pvt", "private", "ltd", "limited", "llp", "inc", "corp", "corporation", "india"],
+
+  "assumptions": [
+    "Pay is in LPA (lakhs per year) on every sheet. Only one sheet says so in its heading. Ruled by Vivek, 2026-12-05.",
+    "Sheet name '2022-23' means graduating year 2023 (the later year). Confirmed by Univariety.",
+    "Alumni Batch is the graduation year. Confirmed by Univariety.",
+    "One UUID is one alumnus. Ruled by Vivek, 2026-12-05.",
+    "Every placement row is one offer. Identical rows are kept, never removed. Ruled by Vivek, 2026-12-05.",
+    "'B.Tech EE' in 2019-20 is Electrical Engineering. Ruled by Vivek, 2026-12-05."
+  ],
+
+  "open_questions": [
+    "What do the tags inside company cells mean, for example (P) and (I+PPO)? Are they offer types that should become their own column?",
+    "Rows marked MCA sit in a B.Tech placement sheet. Keep or drop?",
+    "Some alumni have a Batch that is an Excel error (#VALUE!). Can the institute supply the year?",
+    "Does 'Others' as a company or designation mean unknown, or a real category?",
+    "One row holds two companies in one cell. Is that one student with two offers?"
+  ]
+}

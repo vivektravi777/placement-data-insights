@@ -1,0 +1,13 @@
+# Confidential institute data and generated outputs - never commit
+data/raw/
+output/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets and OS junk
+.env
+Thumbs.db
+.DS_Store

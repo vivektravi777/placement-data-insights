@@ -143,3 +143,12 @@ Upload to the Git repo and let me know.
 ```
 
 **Result:** First commit made locally. No remote repo existed, so Claude asked where to push.
+
+## P08 - 2026-12-05 - Repo choices (popup)
+
+```text
+No remote repo exists yet. Should the new GitHub repo under vivektravi777 be private or public? -> Private (Recommended)
+What should the GitHub repo be called? -> placement-data-insights
+```
+
+**Result:** Private repo created and Part 1 pushed.

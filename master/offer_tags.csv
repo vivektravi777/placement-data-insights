@@ -1,0 +1,8 @@
+scope,text,treatment
+tag,P,placement
+tag,PPO,placement
+tag,I+PPO,placement
+tag,P&I,placement
+tag,INTERNSHIP,out_of_scope
+tag,INTERN,out_of_scope
+tag,INTERNSHIPONLY,out_of_scope

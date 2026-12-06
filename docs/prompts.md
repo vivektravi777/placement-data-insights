@@ -391,3 +391,237 @@ Let's say hand off one thread ready. Then we'll run in another thread.
 ```
 
 **Result:** Handoff written to `.handoffs/placement-cleanup-tool-build.md` and committed with the design docs. Build has not started; no "go" was given yet.
+
+## P22 - 2026-12-06 - Resume in a new thread
+
+```text
+continue the handoff placement-cleanup-tool-build
+```
+
+**Result:** Claude read the handoff and design, repeated back the goal, rulings and next step, and asked for the go to build. Vivek answered with P23 instead.
+
+## P23 - 2026-12-06 - New first stage: read any file layout safely
+
+```text
+New first stage: read any file layout safely. Design this before anything else. Don't write code until I reply with my go.
+
+WHY
+Univariety gets files from 40+ institutes. Each sends a different layout, and the same institute may change its layout next year. The tool must never break or silently guess because a file looks different. Every file, whatever its shape, must end up in the same standard fields, so cleaning, the upload workbook and the dashboard never change.
+
+PIPELINE ORDER
+1. Read file -> 2. Find tables and headers -> 3. Map columns to standard fields -> 4. Check required fields -> 5. Cleaning (existing design) -> 6. Outputs.
+Stages 1 to 4 are this new layer. Cleaning only ever sees standard fields, never raw headers.
+
+1. READ ANY FILE
+- Accept .xlsx, .xls and .csv. Handle csv with any common delimiter (comma, semicolon, tab) and encoding (UTF-8, UTF-8 with BOM, Windows-1252).
+- Read every sheet in a workbook. Skip sheets that are empty or clearly not data (notes, instructions, charts), and log which were skipped and why.
+- Unsupported or unreadable file (PDF, password-protected, corrupt): refuse the whole file with a clear reason in run_summary. Never crash.
+
+2. FIND THE TABLE AND ITS HEADER
+- The header may not be on row 1. Title rows, logos, blank rows or a college name may sit above it. Detect the header row by looking for the row that best matches known field names. If unsure, send it to review_queue with the top candidate rows shown.
+- Handle merged header cells, two-row headers (like "Placement" over "Company | Package"), trailing blank columns, and repeated header rows in the middle of the data.
+- Handle footer rows such as totals, "Prepared by" or signatures, and don't treat them as data.
+
+3. MAP COLUMNS TO STANDARD FIELDS
+Standard placement fields: year, program, branch, company, pay. Standard alumni fields: record_id, program, batch, company, designation.
+- master/column_aliases.csv: field, alias, institute_id (blank = applies to all). Example: company <- "Company", "Company Name", "Organisation", "Recruiter", "Employer".
+- Compare headers after normalising: lower case, trim spaces and punctuation, NBSP to space.
+- Known alias: maps automatically and is logged.
+- Unknown header: the AI suggests a field using the header name and 5 to 10 sample values (a column of numbers between 2 and 60 looks like pay in LPA; "2023" values look like year or batch). It goes to review_queue with the suggestion, reason and samples. The ops person confirms in the review sitting, and the answer is saved to master/column_aliases.csv for that institute.
+- Two columns mapping to the same field, or a field mapped with low confidence: send to review_queue, never pick one silently.
+- Columns we don't use: keep them in the audit sheet, never drop them silently.
+
+4. SHAPES THAT NEED MORE THAN A RENAME
+- Year not in a column: take it from the sheet name ("2022-23" -> graduating year 2023, per Univariety's answer) or the file name. If neither has it, ask in review_queue.
+- Program and branch in one column ("B.Tech CSE"): split using master/degrees.csv and master/branches.csv; anything unsplittable goes to review.
+- Program and branch in two columns, or branch only: handle all three.
+- Pay in other units (rupees per year like 650000, per month, "6.5 LPA" as text, ranges like "6-8"): convert where the unit is clear, and send to review where it isn't. Never assume.
+- Wide layouts (one column per year, or companies spread across columns): detect and reshape to one row per placement, or send to review if the shape is unclear.
+- Several tables on one sheet: detect each table separately, or ask.
+
+5. REQUIRED FIELDS AND REFUSALS
+- Placements need company plus pay, and year from somewhere (column, sheet name or file name). Program or branch is strongly expected; if missing, process the file but note it in run_summary.
+- Alumni need record_id (or a way to make one), batch and company.
+- If a required field can't be found after the review sitting, refuse that sheet or file with the reason. Don't guess.
+
+6. REMEMBER LAYOUTS
+- After a file's mapping is confirmed, save a layout profile in master/layouts.csv: institute_id, header signature, sheet pattern, mapping. Next upload from that institute with the same layout maps with no questions.
+- If an institute's layout changes, notice it (signature doesn't match), map what you can from aliases, and ask only about what's new.
+
+7. WHAT CHANGES IN THE OUTPUTS
+- Upload workbook: no change. Same four sheets and columns for every institute.
+- Ops log workbook: add a column_mapping sheet (file, sheet, raw header, standard field, how it was decided: alias, AI plus person, or layout profile). Header and table questions appear in review_queue. Unused columns go to audit. Refused files or sheets appear in run_summary with reasons.
+
+8. TESTS (made-up files only, not the real Task_A files)
+Build sample files that cover: header on row 4 under a title; two-row merged header; csv with semicolons and Windows-1252 encoding; program and branch in one column; pay in rupees and per month; year only in the sheet name; one column per year (wide layout); an extra unused column; a missing company column (must be refused); a repeated header row mid-data; a totals row at the bottom; the same institute uploading a slightly changed layout.
+
+WHAT I NEED BACK BEFORE ANY CODE
+- The design for this stage in the design doc, with the pipeline order.
+- The master files it adds (column_aliases.csv, layouts.csv) with their columns.
+- How it decides the header row and how confident it must be before asking.
+- Which cases are automatic, which go to review_queue, and which are refused, as a table.
+- Any doubts, as questions to me. Then wait for my go.
+```
+
+**Result:** Layout stage designed in `docs/design.md` section 16 (version 3) and `docs/output_structure.md`. Four doubts put to Vivek (section 17). No code written.
+
+## P24 - 2026-12-06 - Layout doubts (popup, typed)
+
+```text
+Old Excel .xls files cannot be read with standard Python alone. How should the tool handle .xls? -> Add xlrd package (Recommended)
+A pay column has no unit stated anywhere, but values like 650000 clearly look like rupees. What should the tool do? -> Ask once per column (Recommended)
+A wide sheet has companies down the side, years across, and cells holding student counts, so there is no pay per student. What should happen? -> So this skill need a intelligentce and validation to understand the context. Here job same only the input row files will be different so slthe ambiguity need validate with the user in the sitting instead of silently assume the row data column means. Then only the process and matching can do better right. New learning will keep in the system. Is it clear? Ask if you have doubts
+One sheet is refused (for example no company column) but the other sheets are fine. May pass 2 run? -> Yes, after acknowledgement (Recommended)
+```
+
+**Result:** All four layout doubts ruled and written into `docs/design.md` section 17. Principle added to 16.1: ambiguity is validated in the sitting, never silently assumed; answers are saved. Waiting for Vivek's go.
+
+## P25 - 2026-12-06 - Go to build, and founder change
+
+```text
+Go. Build steps 1 to 11 of the build plan in section 13.
+
+Stop when all of this is true, then report and wait:
+- All tests pass, including the 13 layout samples in 16.10, rows balance, IDs identical on a second run and after shuffling rows, pass 2 stops while items are pending, and (I) is not read as internship.
+- You've run the skill end to end on the made-up samples only: pass 1, a sitting, pass 2. Show me both sample workbooks and the column_mapping sheet.
+- The independent check is done and the README says how I run the skill.
+
+Do not run anything on the real Task_A files. I'll do the first real run myself.
+
+If something in the design turns out wrong or unclear while building, stop and ask me rather than changing a ruling.
+
+One change: CEO alone is not a founder title. Keep Founder, Co-founder, Owner and Business Owner. "CEO" counts only when combined with Founder or Co-founder in the same title. "Business" alone goes to the sitting.
+```
+
+**Result:** Build started. Founder rule changed in `docs/design.md` sections 10 and 15. The second popup question (count-only wide sheets after confirmation) was not answered; the design keeps "refused under the pay rule" as Claude's reading.
+
+## P26 - 2026-12-06 - Skill name
+
+```text
+what is the skill name?
+```
+
+```text
+What should the ops skill be called? This is the name typed to run it. -> Row-data-cleanup
+```
+
+**Result:** Skill is named `row-data-cleanup` (lower case, as skill names must be).
+
+## P27 - 2026-12-06 - How the ops team gets the skill
+
+```text
+This tool we are building for this organisation only. So my expectations is the ops team will only use the tool or skill which is relavent for their operations. But for submission we will keep the build repo. So i wants to structure the operation team shoul able to install the skill which relavent for that , and if the team wants to clone and update the tool they can do that too. So this is my expectations so as per the current set up how it will be. What we need to do tell me did you understand what I ment.?
+```
+
+**Result:** Understanding repeated back; packaging options put to Vivek. Nothing changed yet.
+
+## P28 - 2026-12-06 - Ops learning and builder updates must not overwrite each other
+
+```text
+Here my notice like how you handle. For example, the operation team will know what are the new files are coming, what are the applications are coming, like a new institution, new courses, new employee, new companies, anything are coming, they only upstream know. So in their sitting. So how it will get updated to that proper report. So while the conflict is like the data team or the engineering team, while improving that report, so their learning, operation team's learning should not get missed out. Similarly, if the operation team should not miss the new update from that uh, builder team also. So both the things need to think. So how you handle the conditional let me know.
+```
+
+**Result:** Two-layer plan proposed (tool + seed lists owned by builders, learned lists owned by ops). Waiting for Vivek's ruling. Nothing changed yet.
+
+## P29 - 2026-12-06 - Keep one simple repo for the MVP
+
+```text
+Okay, let's do one thing for this assignment submission. Make it a simple rep only. Even operations and builder will use the same. So, but operators will only use the skill part. So don't need to complicate this processor because it's the first MVP version. In future, we will split into two models. Is it fine? What do you think? You know that assignment goal also, right? So is it fine?
+```
+
+**Result:** Agreed. One repo for ops and builders; ops use only `/row-data-cleanup`. The split (self-contained skill, seed lists vs learned lists) is recorded as a future step, not built.
+
+## P30 - 2026-12-06 - What is written to master, and who reviews it
+
+```text
+With one repo, your real run will write real institute and company names into master/. How should that be handled for the submission? -> Only non-existing names will write it to the master, right? For example, only one company name is already there. It will not write it to the master again, right? Do we have any review system before writing to master? Is there any separate tasker that will silently write it?
+Should I add a short 'Next version' section to docs/design.md? -> No
+What is the next step? -> Fresh-thread check (Recommended)
+```
+
+**Result:** Answered: two writes happen without a person (a brand-new company name; a layout profile once its layout is settled). Everything else is written only by `decide.py` from a sitting answer. No "Next version" section. Next step: fresh-thread check.
+
+## P31 - 2026-12-06 - Resume the handoff
+
+```text
+continue the handoff placement-cleanup-tool-build
+What should I pick up first? -> A. Rule open questions (Recommended)
+```
+
+**Result:** Handoff repeated back. Six open items put to Vivek as options.
+
+## P32 - 2026-12-06 - Rulings on master in git, seed headings, pay, "&" vs "and"
+
+```text
+Real runs will write real company and institute names into master/, which git tracks. How should that be handled? -> What I am expecting is that whenever any files are running, if anything new is landing, it should be updated properly in the master. For example, if I am running a file and there are new company names, they should be updated to the master. Next time, if any new files are running, these same companies will not be a blocker.
+
+This is my expectation. Everybody will use the same repo only, as per our plan, so it should be properly structured. What is the best approach for this one? Suggest a better option to me.
+
+Once I commit, it should be accessible everywhere, and the ticket should be recorded for everyone, for example, in this master and all. Any other team members also using it, if they are cloning the repo, should have to get the latest update from the repo.
+
+What is the best approach for this? Tell me and ask me what the thing is that you are going to do, with a recommendation.
+Six seed headings in master/column_aliases.csv equal the real files' headings. Keep or remove? -> A. Remove all six (Recommended)
+A pay cell like 6,50,000 under an LPA heading is taken as 650000 LPA today. What should the tool do? -> It should be kept in the same standard structure. For example, if there is 8 lakh, there is an 800000 sort of format, so it should be considered as 8 lakh. Standard structuring is required.
+'Hale & Co' and 'Hale and Co' become two companies with no question today. What should the tool do? -> A. Ask (Recommended)
+```
+
+**Result:** Seed headings and "&" vs "and" ruled. Shared master and the pay rule put back to Vivek as precise options.
+
+## P33 - 2026-12-06 - Shared master, fixed pay rule, skill name
+
+```text
+master/ becomes the team's shared memory in git. How should real names from your assignment run be handled? -> A. Shared, submission clean (Recommended)
+Pay standard form: 800000 becomes 8 LPA. This changes D20. Which rule? -> A. Fixed rule (Recommended)
+The skill is named row-data-cleanup as you typed it. Did you mean raw? -> A. Rename to raw-data-cleanup (Recommended)
+A wide sheet holds counts of students per company per year (cell 12 = 12 students), with no pay. What should the tool do after a person confirms it is counts? -> Sample is not clear. Can you give me one more simple use case sample to take a call?
+```
+
+**Result:** D33, D34, D36, D39. Counts sheet explained again with a sample.
+
+## P34 - 2026-12-06 - Sheet of student counts
+
+```text
+Wide counts sheet (Acme Tech | 12 | 15 | 9 = students hired per year, no pay, no branch). After a person confirms it is counts, what should the tool do? -> It should be based on that approval.
+For a wide counts sheet, which did you mean by 'based on that approval'? -> I didn't understand. Show me a sample here as a table, then I can understand what it is.
+A sheet has only counts (Acme Tech = 3 students, no branch, no pay). What should the tool do with it? -> Ops person picks each time
+```
+
+**Result:** D40. All six open items ruled and built: `master/column_aliases.csv`, `master/settings.csv`, `.gitattributes`, `src/{master,clean,layout,pipeline,decide}.py`, `skill/SKILL.md`, tests (72 pass).
+
+## P35 - 2026-12-06 - Resume the handoff; fix before the trial run
+
+```text
+continue the handoff placement-cleanup-tool-build
+
+How did you find this issue, sir? So can we run a trial run to before the fixing this one, or do we need to fix this one first?
+
+Should we do a trial run before fixing the 14 defects, or fix first? -> Fix first, then real run (Recommended)
+When I fix, which of the 14 defects should I cover? -> All 14 (Recommended)
+Defect #11: an ops person types pay=800000 in a held row. How should the tool read it? -> Keep 8 LPA (Recommended)
+```
+
+**Result:** D42-D45. All 14 defects of the fourth check fixed in `src/{layout,clean,pipeline,decide}.py`, with `pay_lpa_min` added to `master/settings.csv`. Docs brought in step: design sections 16.5, 16.8, 18 (rows 14, 28, 40-50), `skill/SKILL.md`, `docs/output_structure.md`. 82 tests pass. A fresh agent checks the fixes.
+
+## P36 - 2026-12-06 - Real test now; no silent fixes
+
+```text
+all done?
+
+shall i test with real data ? then is it all cominted?
+
+what are the new isuee? shal;lwe stop the fix and lets do te real test?
+
+Stop fixing and do the real-data test now? -> I will run a real data tester. Then, if the issues are finding something in the output, the only fix will happen, right? Or will you do the fixes silently? How is it structured in the current repo?
+```
+
+**Result:** Code changes stopped. Vivek does the real pass 1. Later fixes only for issues he finds in the output, on his say. Findings of the running check are reported, not acted on.
+
+## P37 - 2026-12-06 - Commit and push
+
+```text
+Everything committed and push it or not?
+
+Commit and push today's work now? -> Commit and push (Recommended)
+```
+
+**Result:** The tool, tests, general master lists, skill, docs and handoff committed and pushed. `data/raw/` and `output/` stay out.

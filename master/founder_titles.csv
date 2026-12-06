@@ -1,0 +1,16 @@
+kind,text,is_founder,decided_by,reason
+title,founder,yes,ruling,P25
+title,co founder,yes,ruling,P25
+title,cofounder,yes,ruling,P25
+title,owner,yes,ruling,P25
+title,business owner,yes,ruling,P25
+exclusion,business analyst,no,ruling,P19
+exclusion,product owner,no,ruling,P19
+ask_person,business,,ruling,P25
+watch_word,founder,,seed,title with this word is reviewed
+watch_word,founding,,seed,title with this word is reviewed
+watch_word,cofounder,,seed,title with this word is reviewed
+watch_word,owner,,seed,title with this word is reviewed
+watch_word,business,,seed,title with this word is reviewed
+watch_word,proprietor,,seed,title with this word is reviewed
+watch_word,entrepreneur,,seed,title with this word is reviewed

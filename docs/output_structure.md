@@ -1,6 +1,6 @@
 # Output structure: every sheet, every column
 
-Status: all columns ruled; awaiting Vivek's go to build. All example values are made up. No real data was used.
+Status: version 3, built (P25). Upload workbook unchanged. All example values are made up. No real data was used.
 
 Decision per column: **Keep**, **Move** (to an ops sheet) or **Drop**.
 All doubts are ruled; see `docs/design.md` section 15.
@@ -19,7 +19,7 @@ All doubts are ruled; see `docs/design.md` section 15.
 | `degree` | text | `B.Tech` | Keep | Scope of the placement data |
 | `branch` | text | `Computer Engineering` | Keep | Insight 3 |
 | `company_id` | text | `C-4F9A1C07` | Keep | Insights 1, 2, 5, 10-13 |
-| `pay_lpa` | number | `7.5` | Keep | Insights 1, 3, 4 |
+| `pay_lpa` | number or blank | `7.5` | Keep | Insights 1, 3, 4. Always LPA: `800000` in the file is `8` here. Blank only for a record from a counts sheet a person chose to expand |
 | `company` | text | `Northwind Systems` | Drop | Worked out from `company_id`; lives in `company_summary` |
 | `sector` | text | `IT Services` | Drop | Worked out from `company_id`; lives in `company_summary` |
 | `academic_year` | text | `2020-21` | Drop | Worked out from `graduating_year` |
@@ -94,8 +94,8 @@ window), `repeat` (2 or more years, including the latest 2).
 | `graduating_year` | whole number | `2021` | Keep | Insights 1, 13 |
 | `students_placed` | whole number | `310` | Keep | Insight 1 |
 | `recruiters` | whole number | `74` | Keep | Insight 1 |
-| `pay_median` | number | `6.5` | Keep | Insights 1, 4 |
-| `band_lt4`, `band_4_6`, `band_6_10`, `band_10_20`, `band_20_plus` | whole number | `40, 110, 95, 55, 10` | Keep | Insight 4. One column per band in `master/salary_bands.csv` |
+| `pay_median` | number or blank | `6.5` | Keep | Insights 1, 4. Over records that have pay; blank when none has |
+| `band_lt4`, `band_4_6`, `band_6_10`, `band_10_20`, `band_20_plus` | whole number | `40, 110, 95, 55, 10` | Keep | Insight 4. One column per band in `master/salary_bands.csv`. A record with no pay is in no band |
 | `alumni_records` | whole number | `22` | Keep | Insight 13 sample size |
 | `alumni_at_same_year_recruiters` | whole number | `6` | Keep | Insight 13 |
 | `stayed_share` | number or blank | blank | Keep | Insight 13. Blank under 30 records |
@@ -127,8 +127,29 @@ Every column here is kept: this workbook is the full record.
 | `value` | `340` | The number |
 | `note` | `12 blank rows removed` | Explanation |
 
-Measures include: rows read, blank, clean, auto-fixed, held; clean + held + blank = rows
-read; pending items; file fingerprints; master version; data year range; pass reached.
+Measures include: rows read, non-data rows (title, header, repeated header, footer, with
+row numbers), blank, clean, auto-fixed, held; non-data + blank + clean + held = rows read;
+pending items; file fingerprints; master folder; data year range; pass reached.
+
+Layout measures (P23): file type, csv delimiter and encoding used; sheets skipped and why;
+files or sheets refused and why; layout profile used, or "layout changed"; expected fields
+missing (program, branch); alumni IDs built from row values.
+
+## `column_mapping` (new, P23)
+
+One row per column of every table read.
+
+| Column | Example | Why |
+|---|---|---|
+| `run_id` | `INS0001-20261206T1530` | Which run |
+| `source_file` | `placements_2023.xlsx` | Which file |
+| `source_sheet` | `2022-23` | Which sheet |
+| `table_no` | `1` | Which table, when a sheet holds several |
+| `header_row` | `4` | Where the header was found |
+| `raw_header` | `Placement > Company` | The heading as received (two-row headers joined) |
+| `standard_field` | `company` / `unused` / blank while pending | Where it maps |
+| `decided_by` | `alias` / `AI plus person` / `layout profile` / `pending` | How it was decided |
+| `note` | `rupees per year, divided by 100000` | Unit, split or reshape applied |
 
 ## `held_rows`
 
@@ -141,11 +162,13 @@ read; pending items; file fingerprints; master version; data year range; pass re
 | `hold_reason` | `two_companies_in_cell` | Why it is held |
 | `to_release` | `Split into two rows or choose one` | What the person must decide |
 | `suggestion` | `Looks like one student with two offers` | Help, never applied |
-| `decision` | blank / `approved` / `changed` / `rejected` | Sitting result |
+| `decision` | blank / `approved` / `changed` / `rejected` / `released` | Sitting result. `released` = set free by the tool after the other copy of a duplicate ID was rejected |
 | `decided_by`, `decided_on` | | Accountability |
 
 Hold reasons: `company_missing`, `pay_unreadable`, `two_companies_in_cell`, `out_of_scope`,
-`duplicate_id_conflict`, `heading_unknown`.
+`duplicate_id_conflict`, `not_data_unclear` (a row that may be a footer or may be data),
+`year_unreadable`, `record_id_missing`.
+Unknown headings are no longer held; they are layout questions in `review_queue`.
 
 ## `review_queue`
 
@@ -153,14 +176,17 @@ Hold reasons: `company_missing`, `pay_unreadable`, `two_companies_in_cell`, `out
 |---|---|---|
 | `queue_id` | `Q-91AF03` | Stable ID |
 | `table` | `both` | Which file |
-| `field` | `company` | What kind of value |
-| `raw_value` | `Infosys Ltd` | The value in doubt |
+| `source_file`, `source_sheet` | `2022-23` | Where the item comes from (layout items) |
+| `field` | `company` | What kind of value. Layout items: `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`. Value items: `offer_tag`, `company`, `degree`, `branch`, `founder`, `sector`, `role` |
+| `raw_value` | `Northwind Systems Ltd` | The value in doubt |
 | `rows_affected` | `11` | Size of the decision |
 | `blocks_rows` | `yes` | Whether rows wait on it |
-| `suggestion` | `Same as Infosys Limited` | Proposed answer |
+| `suggestion` | `Same as Northwind Systems Limited` | Proposed answer |
 | `suggestion_reason` | `Differs only by legal suffix` | Why |
 | `suggested_by` | `rule` / `ai` | Where the suggestion came from |
 | `confidence` | `high` / `medium` / `low` | How sure |
+| `samples` | `650000, 720000, 480000` | 5 to 10 sample values, or the top 3 candidate header rows |
+| `answer_options` | `lpa / rupees_per_year / rupees_per_month` | The answers the item accepts |
 | `decision` | blank / `approved` / `changed` / `rejected` / `left_blank` | Sitting result |
 | `final_value` | `C-4F9A1C07` | What was saved to the master |
 | `decided_by`, `decided_on` | | Accountability |
@@ -175,7 +201,7 @@ Hold reasons: `company_missing`, `pay_unreadable`, `two_companies_in_cell`, `out
 | `column` | `company` | What changed |
 | `before` | `northwind systems ` | Raw value |
 | `after` | `Northwind Systems` | Clean value |
-| `rule` | `alias_from_master` | Which rule |
+| `rule` | `alias_from_master` | Which rule. `value_given_in_sitting` = a person typed the value for a held row: `before` is the raw value, `after` the final value |
 | `action` | `auto_fixed` / `decided` | Tool or person |
 | `decided_by` | `tool` / `master` / a name | Who |
 | `reason` | `Spelling known in the master` | Why |
@@ -192,6 +218,7 @@ One row per record that reached the upload workbook. Shows before and after for 
 | `table` | `placements` | Which file |
 | `record_id` | `INS0001-2021-7F3A9C2E-01` | Joins to the upload row |
 | `source_file`, `source_sheet`, `source_row` | `2020-21`, `14` | Trace to the raw cell |
+| `raw_year` | `2022-23` | Raw, when the year came from a column (blank when it came from the sheet or file name) |
 | `raw_program` | `B.Tech.` | Raw |
 | `raw_branch` | `Comp` | Raw |
 | `raw_company` | `northwind systems (I+PPO)` | Raw |
@@ -199,6 +226,7 @@ One row per record that reached the upload workbook. Shows before and after for 
 | `raw_batch` | `2021` | Raw (alumni) |
 | `raw_designation` | `Sr. Software Engg` | Raw (alumni) |
 | `offer_note` | `I+PPO` | Tag lifted from the company cell |
+| `other_columns` | `Sr No=14 \| Remarks=joined late` | Every unused column of the raw row, heading and value. Nothing is dropped |
 
 ---
 

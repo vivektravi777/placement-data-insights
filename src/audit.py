@@ -2,7 +2,7 @@
 
 Reads the two raw files, changes nothing, and writes one issue list in two versions:
   output/issues_full.md   real examples (private, never committed)
-  docs/issue_list.md      masked examples (safe to share)
+  case-study/issue_list.md masked examples (safe to share)
 
 Run:
   python src/audit.py --placement data/raw/<file>.xlsx --alumni data/raw/<file>.csv
@@ -117,7 +117,7 @@ def make_loose_key(legal_suffixes):
 
 
 def mask(s):
-    """Hide the value, keep its shape: 'Wipro ' -> 'Xxxxx.' so case and space problems stay visible."""
+    """Hide the value, keep its shape: 'Acme ' -> 'Xxxx.' so case and space problems stay visible."""
     out = []
     text = s or ""
     stripped_len = len(text.rstrip())
@@ -859,7 +859,7 @@ def main():
     ap.add_argument("--alumni", required=True)
     ap.add_argument("--config", default=str(ROOT / "schema" / "audit_config.json"))
     ap.add_argument("--private-out", default=str(ROOT / "output" / "issues_full.md"))
-    ap.add_argument("--public-out", default=str(ROOT / "docs" / "issue_list.md"))
+    ap.add_argument("--public-out", default=str(ROOT / "case-study" / "issue_list.md"))
     args = ap.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))

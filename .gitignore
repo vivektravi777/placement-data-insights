@@ -1,6 +1,7 @@
 # Confidential institute data and generated outputs - never commit
 data/raw/
 output/
+private/
 
 # Python
 .venv/

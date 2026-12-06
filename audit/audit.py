@@ -1,7 +1,7 @@
 """Data audit for institute placement + alumni files.
 
 Reads the two raw files, changes nothing, and writes one issue list in two versions:
-  output/issues_full.md   real examples (private, never committed)
+  private/issues_full.md  real examples (private, never committed)
   case-study/issue_list.md masked examples (safe to share)
 
 Run:
@@ -858,7 +858,7 @@ def main():
     ap.add_argument("--placement", required=True)
     ap.add_argument("--alumni", required=True)
     ap.add_argument("--config", default=str(ROOT / "audit" / "audit_config.json"))
-    ap.add_argument("--private-out", default=str(ROOT / "output" / "issues_full.md"))
+    ap.add_argument("--private-out", default=str(ROOT / "private" / "issues_full.md"))
     ap.add_argument("--public-out", default=str(ROOT / "case-study" / "issue_list.md"))
     args = ap.parse_args()
 

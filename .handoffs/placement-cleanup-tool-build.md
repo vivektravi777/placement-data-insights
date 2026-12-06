@@ -10,7 +10,7 @@ Build the placement clean-up tool as a skill (two passes, review sitting, two wo
 
 ## 2. His rulings this thread, in his own words
 
-Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P41.
+Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P42.
 
 - "I own the requirements and decisions; you figure out how to do it. Work one part at a time and check with me before moving on."
 - "Anything you're unsure about, ask me. Don't assume." / "Ask me before you decide it."
@@ -43,7 +43,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 
 ## 3. Done
 
-- [x] Part 1 audit: `audit/audit.py` (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `output/issues_full.md`.
+- [x] Part 1 audit: `audit/audit.py` (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `private/issues_full.md` (moved from `output/` in P42).
 - [x] Repo created and Part 1 pushed (2 commits).
 - [x] Assignment brief read (`Downloads\APM_Assignment_Task_Placement_Insights.pdf`).
 - [x] Design version 2: `docs/design.md`. All nine doubts ruled (section 15).
@@ -68,7 +68,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 - [ ] Fixes after the real run: only for issues he finds in the output, and only on his say. Nothing silent.
 - [x] Typed pay keeps the LPA limits (P40, D58): "because the heading is lpa it' should need to match in lpa".
 - [ ] Claude's own details he can overturn: 200 LPA ceiling, 0.5 LPA floor (D44), monthly unit wins over the 100000 rule, exact footer word always held (D45), tool stops on one institute ID with two names.
-- [ ] Vivek reviews the demo workbooks (`output/demo/`) and design section 18.
+- [ ] Vivek reviews the demo workbooks (`samples/demo_output/`) and design section 18.
 - [x] P37: everything up to check 7's report is committed and pushed (his call). Later work: commit only when he asks.
 - [ ] Later, for the submission: regroup the Part 1 issue list by type and into auto / flag / refuse, as the brief asks; the four written answers; the dashboard.
 
@@ -90,7 +90,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 - Do NOT seed `master/` from the real data. `B.Tech EE = Electrical Engineering` was his ruling in P06 but must NOT be pre-filled; it has to come up in his first run.
 - `audit/audit_config.json` and `CLAUDE.md` were cleaned of institute-specific rulings in build step 1.
 - `xlrd` is installed on this machine (P24 ruling). There is no Excel here, so the workbooks were checked with a second reader (openpyxl), not opened in Excel.
-- `output/output_structure.md` is superseded (old single-workbook design, real sample rows). Use `docs/output_structure.md`.
+- Root `output/` no longer exists (P42): `issues_full.md` moved to `private/`; the old demo run and the superseded `output/output_structure.md` were deleted on his go. Use `docs/output_structure.md`. An `output` folder now only appears next to input files, made by a run.
 - The audit's founder count (199) is wrong: it matched "owner" anywhere. Known and logged; do not reuse it.
 - "Damaged characters" in company names was a false alarm (terminal display). There are none.
 - The untapped-company number from the audit is an upper limit, not a result.

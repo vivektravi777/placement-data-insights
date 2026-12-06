@@ -697,3 +697,39 @@ The tool build is done: 120 tests pass, nothing committed, the 7 check-8 fixes h
 ```
 
 **Result:** Committed the build (skill folder, tests, samples, docs). Nothing from `data/raw/` or `output/`. The real test is his, as a private run.
+
+## P42 - 2026-12-06 - Clean up the old root output folder
+
+```text
+Did you push?
+```
+
+```text
+Push
+```
+
+```text
+Here I want to clarify few things. So here output of folder files are there, two Excel files are there. So how with these Excel files are created? You randomly create dummy file and build this output, or did you use my input file from my data folder? Like
+```
+
+```text
+So what is the purpose of this output folder? In output folder there is a demo. Multiple things are there. Why this output folder? What is the purpose of this output folder in this repo?
+```
+
+```text
+Goal: clean up the old root output/ folder. Check first, show me the plan and wait for my go before changing anything.
+
+1. List everything inside the root output/ folder with a one-line note on each: what it is, and whether anything in the repo (skill, scripts, tests, docs, README, case-study) still reads or links to it.
+2. Confirm the skill never writes to the root output/ (it saves to output/<run_id>/ next to the input files) and that no test depends on it.
+3. Keep output/issues_full.md: it is my only full Part 1 issue list with real values. Move it to a new gitignored folder private/ (add private/ to .gitignore) and update any reference to its old path. It must never be committed.
+4. Everything else in the root output/ (old demo runs, old output_structure.md, etc.) is safe to delete only if steps 1 and 2 show nothing uses it. Flag anything that is unclear and don't delete it.
+5. After my go: do the move and delete, run all tests, and confirm git status shows no real data staged.
+
+Before the action let me know anything need to know is there any conflitcs in this action
+```
+
+```text
+Plan for root output/ ... Go ahead, and what about that file? -> Go, delete it too (Recommended)
+```
+
+**Result:** Pushed `2ba0035`. Root `output/` removed: `issues_full.md` moved to `private/` (ignored, checked before the move); the old demo run and the superseded `output_structure.md` deleted. `audit/audit.py`, `CLAUDE.md`, `README.md` and the handoff point at `private/` (D63). The audit was not rerun.

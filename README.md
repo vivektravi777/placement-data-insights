@@ -164,7 +164,7 @@ python -m unittest discover -s tests -v
 python audit/audit.py --placement data/raw/<placement>.xlsx --alumni data/raw/<alumni>.csv
 ```
 
-Writes `output/issues_full.md` (real examples, private) and `case-study/issue_list.md`
+Writes `private/issues_full.md` (real examples, private) and `case-study/issue_list.md`
 (masked, safe to share). It only reads the input files. Settings: `audit/audit_config.json`.
 
 ## Confirmed by Univariety
@@ -186,4 +186,4 @@ Writes `output/issues_full.md` (real examples, private) and `case-study/issue_li
 | `case-study/` | Evidence from this assignment's data (masked issue list) |
 | `dashboard/` | Dashboard (not started) |
 | `data/raw/` | Original files and their run outputs (not committed) |
-| `output/` | Older generated files with real values (not committed) |
+| `private/` | Part 1 full issue list with real values (not committed) |

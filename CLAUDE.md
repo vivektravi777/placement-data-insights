@@ -50,12 +50,12 @@ companies where alumni work.
   number with no unit is asked.
 - A sheet of student counts: the ops person picks each time, leave out or expand into rows.
 - Full rulings: `docs/design.md` sections 14, 15, 17.
-- Proof with real values stays in `output/` (ignored). Anything in `docs/` is masked.
+- Proof with real values stays in `private/` (ignored). Anything in `docs/` is masked.
 - Ops deliverables are Markdown.
 
 ## Working rules
 
-- Never modify files in `data/raw/`. Never commit `data/raw/` or `output/`.
+- Never modify files in `data/raw/`. Never commit `data/raw/`, `private/` or any `output` folder.
 - Claude never runs the tool on `data/raw/`. Tests and demos use `samples/` only.
   Vivek does the real runs.
 - No real company, person, or institute values in committed files.
@@ -75,4 +75,4 @@ companies where alumni work.
 | `case-study/` | Masked issue list from this assignment's data |
 | `dashboard/` | Insights dashboard (later part) |
 | `data/raw/` | Original files and their run outputs (ignored) |
-| `output/` | Older generated files with real values (ignored) |
+| `private/` | Part 1 full issue list with real values (ignored) |

@@ -10,7 +10,7 @@ Build the placement clean-up tool as a skill (two passes, review sitting, two wo
 
 ## 2. His rulings this thread, in his own words
 
-Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P42.
+Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P44.
 
 - "I own the requirements and decisions; you figure out how to do it. Work one part at a time and check with me before moving on."
 - "Anything you're unsure about, ask me. Don't assume." / "Ask me before you decide it."
@@ -43,7 +43,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 
 ## 3. Done
 
-- [x] Part 1 audit: `audit/audit.py` (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `private/issues_full.md` (moved from `output/` in P42).
+- [x] Part 1 audit: `case-study/audit.py` (moved from `audit/` in P44) (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `private/issues_full.md` (moved from `output/` in P42).
 - [x] Repo created and Part 1 pushed (2 commits).
 - [x] Assignment brief read (`Downloads\APM_Assignment_Task_Placement_Insights.pdf`).
 - [x] Design version 2: `docs/design.md`. All nine doubts ruled (section 15).
@@ -62,7 +62,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 
 - [x] Check 7 issues 1-5 fixed, 6 covered by a regression test (P38, D51-D53). Tests in class `Check7`.
 - [x] P38: skill made self-contained at `skills/raw-data-cleanup/`; overlap rule; `row_balance`, `before_after`, `suggestions`; change control. Then 120 after check 8. NOT committed.
-- [ ] Vivek does the first real run himself: `/raw-data-cleanup`, as a private run (lists copied to `data/raw/output/master`). Outputs appear in `data/raw/output/<run_id>/`.
+- [ ] Vivek does the first real run himself: `/raw-data-cleanup`, as a private run (lists copied to `<input folder>/output/master`). Outputs appear in `<input folder>/output/<run_id>/`, outside the repo.
 - [x] Check 8 (fresh agent) on the P38 changes: 9 defects. 1-7 and 9 fixed with tests (P40, D56-D61), skill version 1.0.1, 120 tests pass. Defect 8 left on his choice (D62). No fresh check has been run on these last fixes.
 - [ ] Three suspicions from check 8, not acted on: `23-24` in a pay column reads as a range; `600000 per month` reads as 72 LPA; `12-2023` raises a range question before it is held.
 - [ ] Fixes after the real run: only for issues he finds in the output, and only on his say. Nothing silent.
@@ -78,7 +78,7 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 |---|---|
 | Everything up to P37 | Committed and pushed |
 | P38 work: `skills/raw-data-cleanup/` (moved from `src/`, `master/`, old skill folder), `audit/`, `samples/`, `tests/`, `.claude/`, README, CLAUDE.md, docs, this handoff | On disk, NOT committed |
-| `data/raw/*` (2 raw files), `output/*` (demo run, his real runs, `output/master`) | Git-ignored, local only |
+| The 2 raw files (outside the repo since P43; `data/` deleted), `output/*` (demo run, his real runs, `output/master`) | Git-ignored, local only |
 
 ## 6. Open questions for him
 
@@ -86,9 +86,9 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P4
 
 ## 7. Do NOT assume
 
-- Do NOT run the pipeline on `data/raw/*`. Tests use made-up files only. He does the first real run.
+- Do NOT run the pipeline on his real files. Tests use made-up files only. He does the first real run.
 - Do NOT seed `master/` from the real data. `B.Tech EE = Electrical Engineering` was his ruling in P06 but must NOT be pre-filled; it has to come up in his first run.
-- `audit/audit_config.json` and `CLAUDE.md` were cleaned of institute-specific rulings in build step 1.
+- `case-study/audit_config.json` and `CLAUDE.md` were cleaned of institute-specific rulings in build step 1.
 - `xlrd` is installed on this machine (P24 ruling). There is no Excel here, so the workbooks were checked with a second reader (openpyxl), not opened in Excel.
 - Root `output/` no longer exists (P42): `issues_full.md` moved to `private/`; the old demo run and the superseded `output/output_structure.md` were deleted on his go. Use `docs/output_structure.md`. An `output` folder now only appears next to input files, made by a run.
 - The audit's founder count (199) is wrong: it matched "owner" anywhere. Known and logged; do not reuse it.

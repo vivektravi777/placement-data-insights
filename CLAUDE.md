@@ -12,7 +12,7 @@ them usable, and will soon do this for 40 institutes with little supervision. Th
 is clean data that shows top recruiters, roles, sectors, salary bands, and untapped
 companies where alumni work.
 
-## Files (in `data/raw/`, confidential, never committed)
+## Files (kept outside this repo, confidential, never committed)
 
 - `Task_A_Raw_Placement_Data_5_Years.xlsx` - 5 sheets (2019-20 to 2023-24), one row per
   offer, B.Tech only.
@@ -55,9 +55,9 @@ companies where alumni work.
 
 ## Working rules
 
-- Never modify files in `data/raw/`. Never commit `data/raw/`, `private/` or any `output` folder.
-- Claude never runs the tool on `data/raw/`. Tests and demos use `samples/` only.
-  Vivek does the real runs.
+- Never modify the raw input files. Never commit a raw file, `private/` or any `output` folder.
+- Claude never runs the tool on real files on its own. Tests and demos use `samples/` only.
+  A real run happens only when Vivek calls the skill and gives the file paths.
 - No real company, person, or institute values in committed files.
 - Log every prompt verbatim in `docs/prompts.md`; key decisions in `docs/decisions.md`.
 - Vivek commits; do not commit unless he asks.
@@ -71,8 +71,6 @@ companies where alumni work.
 | `tests/` | Tests (run against the skill's scripts) and the sample builder |
 | `samples/` | Made-up input files; `samples/demo_output/` is ignored |
 | `docs/` | Design, output structure, prompt log, decisions |
-| `audit/` | Part 1 audit script and its settings |
-| `case-study/` | Masked issue list from this assignment's data |
+| `case-study/` | Part 1 evidence, not part of the tool: audit script, its settings, masked issue list |
 | `dashboard/` | Insights dashboard (later part) |
-| `data/raw/` | Original files and their run outputs (ignored) |
 | `private/` | Part 1 full issue list with real values (ignored) |

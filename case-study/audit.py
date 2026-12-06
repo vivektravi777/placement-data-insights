@@ -1,13 +1,16 @@
 """Data audit for institute placement + alumni files.
 
+Part 1 evidence for this assignment. Not part of the clean-up tool: the skill in
+skills/raw-data-cleanup/ never uses this script.
+
 Reads the two raw files, changes nothing, and writes one issue list in two versions:
   private/issues_full.md  real examples (private, never committed)
   case-study/issue_list.md masked examples (safe to share)
 
 Run:
-  python audit/audit.py --placement data/raw/<file>.xlsx --alumni data/raw/<file>.csv
+  python case-study/audit.py --placement <folder>/<file>.xlsx --alumni <folder>/<file>.csv
 
-Standard library only. Settings live in audit/audit_config.json.
+Standard library only. Settings live in case-study/audit_config.json.
 """
 import argparse
 import collections
@@ -242,12 +245,12 @@ def audit_placement(sheets, cfg, loose_key):
         issues.append(Issue("P01", "Placement", "Column headings differ between sheets",
                             len(distinct_headers), "High", TOOL,
                             "Sheets cannot be stacked into one table until every heading maps to one standard name.",
-                            "Tool maps headings using audit/audit_config.json. Stray spaces in headings are ignored.",
+                            "Tool maps headings using case-study/audit_config.json. Stray spaces in headings are ignored.",
                             ex + (["Headings with stray spaces: " + "; ".join(padded_heads)] if padded_heads else [])))
     if unknown_heads:
         issues.append(Issue("P02", "Placement", "Heading the tool does not recognise", len(unknown_heads),
                             "High", HUMAN, "An unmapped column is silently left out of every insight.",
-                            "Add the heading to audit/audit_config.json under the right column, then run again.",
+                            "Add the heading to case-study/audit_config.json under the right column, then run again.",
                             unknown_heads))
     if bad_sheet_names or hidden_sheets:
         issues.append(Issue("P03", "Placement", "Sheet name is not a year like 2022-23, or sheet is hidden",
@@ -554,7 +557,7 @@ def audit_alumni(path, cfg, loose_key):
         issues.append(Issue("A01", "Alumni", "Heading not recognised, or expected column missing",
                             len(unknown) + len(missing), "High", HUMAN,
                             "A missing column removes a whole insight.",
-                            "Add the heading to audit/audit_config.json, or ask the institute for the column.",
+                            "Add the heading to case-study/audit_config.json, or ask the institute for the column.",
                             ["Unknown: " + ", ".join(unknown) if unknown else "Unknown: none",
                              "Missing: " + (", ".join(missing) or "none")]))
     if encoding_note:
@@ -782,7 +785,7 @@ def render(public, issues, summary, pay_summary, info, cfg, inputs):
     w = out.append
     w("# Data issue list" + ("" if public else " - PRIVATE (real values, do not share)"))
     w("")
-    w("Made by `audit/audit.py`. The raw files were only read, never changed.")
+    w("Made by `case-study/audit.py`. The raw files were only read, never changed.")
     if public:
         w("Company and designation values are masked: `X` = capital letter, `x` = small letter, `9` = digit.")
         w("`[space]` = a stray space, `[NBSP]` = a hidden non-breaking space, `[?]` = a damaged character.")
@@ -857,7 +860,7 @@ def main():
     ap = argparse.ArgumentParser(description="Audit placement + alumni files. Reads only.")
     ap.add_argument("--placement", required=True)
     ap.add_argument("--alumni", required=True)
-    ap.add_argument("--config", default=str(ROOT / "audit" / "audit_config.json"))
+    ap.add_argument("--config", default=str(ROOT / "case-study" / "audit_config.json"))
     ap.add_argument("--private-out", default=str(ROOT / "private" / "issues_full.md"))
     ap.add_argument("--public-out", default=str(ROOT / "case-study" / "issue_list.md"))
     args = ap.parse_args()

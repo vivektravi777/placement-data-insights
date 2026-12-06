@@ -733,3 +733,41 @@ Plan for root output/ ... Go ahead, and what about that file? -> Go, delete it t
 ```
 
 **Result:** Pushed `2ba0035`. Root `output/` removed: `issues_full.md` moved to `private/` (ignored, checked before the move); the old demo run and the superseded `output_structure.md` deleted. `audit/audit.py`, `CLAUDE.md`, `README.md` and the handoff point at `private/` (D63). The audit was not rerun.
+
+## P43 - 2026-12-06 - Real files move outside the repo
+
+```text
+Yes, push
+```
+
+```text
+My real input files will now live in a folder outside this repo, and I'll add them in chat when I call the skill. Is the data folder, including data/raw and the .gitignore rule for it, still needed for anything? Check whether the skill, scripts, tests or README point to it, and tell me what would break if I removed it. Don't delete or edit anything until I approve.
+```
+
+```text
+... What should I do, given your real files will live outside the repo? -> Why do I need to remove the data from there? Why can't you delete?
+```
+
+```text
+Deleting data/raw/ cannot be undone (git has no copy of the two real files). Do you already have both files saved outside this repo? -> Yes, copy exists. Delete
+After the folder is gone, keep the data/raw/ line in .gitignore? -> Remove it
+```
+
+**Result:** Pushed `491dfc8`. No script or test needed `data/`. Deleted `data/` with both raw files on his word that a copy exists; removed the `data/raw/` ignore line; README, CLAUDE.md, the handoff and the audit comment now say real files live outside the repo (D64).
+
+## P44 - 2026-12-06 - Audit and case-study: keep or remove
+
+```text
+Think why this audit and case study files are there in the repo. Think deep and understand all the context and let me know what is the purpose of these two things. Is it relevant or not for that and your operation? as well as check what all the dependencies in other files are, is there any linking with any other documents or files also need to check and let me know. So goal is like, do I need to remove that one or keep it? Is there any reason with why?
+```
+
+```text
+Out inside the case study, there is a issue list . Is the same issue list file in the private folder also? Both are same or not? If different, let me know why. If the same, let me know why. Then what is the purpose of keeping?
+```
+
+```text
+... What should I do with them? -> Keep both (Recommended)
+... the audit/ folder ... What should happen to it? -> Move it into case-study/ (Recommended)
+```
+
+**Result:** Neither the skill nor any test uses the audit or the case study. The two issue lists are one report in two versions (masked in git, real names in `private/`). Both kept. `audit/` moved into `case-study/` and labelled as Part 1 evidence (D65). The audit was not rerun.

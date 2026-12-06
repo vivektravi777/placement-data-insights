@@ -13,7 +13,7 @@ whatever layout each institute sends.
 
 | Part | State |
 |---|---|
-| Data audit (Part 1) | Done. `audit/audit.py`, issue list in `case-study/` |
+| Data audit (Part 1) | Done. Script and issue list in `case-study/` |
 | Clean-up skill | Built and tested on made-up files. First real run not done yet |
 | Dashboard | Not started |
 
@@ -59,7 +59,7 @@ pip install -r skills/raw-data-cleanup/requirements.txt
 1. Open this repo in Claude Code.
 2. Type `/raw-data-cleanup`.
 3. Give it: your name, the institute's name, which files are placement files and which
-   are alumni files (full paths, for example `data/raw/<placements>.xlsx`), and whether the
+   are alumni files (full paths; keep real files in a folder outside this repo, for example `<your folder>/<placements>.xlsx`), and whether the
    run is **private** (names must not be saved into the repo's lists) or **shared**.
 4. It runs pass 1, walks you through the review sitting one question at a time, and offers
    pass 2 when nothing is pending.
@@ -68,13 +68,14 @@ pip install -r skills/raw-data-cleanup/requirements.txt
 run. Never inside the skill.
 
 ```
-data/raw/<placements>.xlsx                      your input
-data/raw/output/<run_id>/upload_<run_id>.xlsx   for the platform
-data/raw/output/<run_id>/ops_log_<run_id>.xlsx  for ops
-data/raw/output/master/                         private run only: this run's own copy of the lists
+<your folder>/<placements>.xlsx                      your input
+<your folder>/output/<run_id>/upload_<run_id>.xlsx   for the platform
+<your folder>/output/<run_id>/ops_log_<run_id>.xlsx  for ops
+<your folder>/output/master/                         private run only: this run's own copy of the lists
 ```
 
-`data/raw/` is ignored by git, so nothing there is committed.
+Keep real files in a folder outside this repo: then neither they nor their outputs can be
+committed. Inside the repo, any folder named `output` is ignored by git.
 
 | Workbook | Sheets |
 |---|---|
@@ -104,7 +105,7 @@ Rules worth knowing:
 
 ```
 python skills/raw-data-cleanup/scripts/decide.py institute --name "Institute name" --create
-python skills/raw-data-cleanup/scripts/pipeline.py pass1 --institute INS0001 --placements "data/raw/<placements>.xlsx" --alumni "data/raw/<alumni>.csv"
+python skills/raw-data-cleanup/scripts/pipeline.py pass1 --institute INS0001 --placements "<your folder>/<placements>.xlsx" --alumni "<your folder>/<alumni>.csv"
 python skills/raw-data-cleanup/scripts/pipeline.py show  --run "<run folder>"
 python skills/raw-data-cleanup/scripts/decide.py item   --run "<run folder>" --id Q-XXXXXX --decision approved --by "Your name"
 python skills/raw-data-cleanup/scripts/pipeline.py pass1 --run "<run folder>"
@@ -161,11 +162,13 @@ python -m unittest discover -s tests -v
 ## The data audit (Part 1)
 
 ```
-python audit/audit.py --placement data/raw/<placement>.xlsx --alumni data/raw/<alumni>.csv
+python case-study/audit.py --placement <your folder>/<placement>.xlsx --alumni <your folder>/<alumni>.csv
 ```
 
 Writes `private/issues_full.md` (real examples, private) and `case-study/issue_list.md`
-(masked, safe to share). It only reads the input files. Settings: `audit/audit_config.json`.
+(masked, safe to share). It only reads the input files. Settings: `case-study/audit_config.json`.
+
+This is evidence from Part 1, not part of the tool. The skill never uses it.
 
 ## Confirmed by Univariety
 
@@ -182,8 +185,6 @@ Writes `private/issues_full.md` (real examples, private) and `case-study/issue_l
 | `tests/` | Tests and the sample builder |
 | `samples/` | Made-up input files |
 | `docs/` | Design, output structure, prompt log, decisions |
-| `audit/` | Part 1 audit script and its settings |
-| `case-study/` | Evidence from this assignment's data (masked issue list) |
+| `case-study/` | Part 1 evidence, not part of the tool: the audit script, its settings, and the masked issue list it made |
 | `dashboard/` | Dashboard (not started) |
-| `data/raw/` | Original files and their run outputs (not committed) |
 | `private/` | Part 1 full issue list with real values (not committed) |

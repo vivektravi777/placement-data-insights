@@ -1,6 +1,6 @@
 # Key decisions
 
-Who decided, what, and why. Newest last. Counts come from `audit/audit.py`.
+Who decided, what, and why. Newest last. Counts come from `case-study/audit.py` (at `audit/audit.py` until D65).
 
 | ID | Decision | Decided by | Why |
 |---|---|---|---|
@@ -100,3 +100,5 @@ Who decided, what, and why. Newest last. Counts come from `audit/audit.py`.
 | D61 | Pass 1 always removes an upload workbook from an earlier pass 2. | Vivek approved | A stale upload outlived an undone answer. |
 | D62 | Check 8 defect 8 is not fixed: `6 per annum`, `CTC 6.5`, `1.2 cr`, `45K per month` under a heading with no unit stay held. | Vivek (popup) | Held rows cost an answer; a looser reader can cost a wrong pay. |
 | D63 | Root `output/` is removed. The Part 1 full issue list lives in `private/` (ignored); `audit/audit.py` writes there by default. The old demo run and the superseded `output/output_structure.md` were deleted. Replaces the folder named in D02. | Vivek (P42) | The skill writes next to the input files, so the root folder had no live purpose and caused confusion. |
+| D64 | Real input files live outside the repo and are named in chat when the skill is called. `data/` and its ignore line are removed. Replaces D01. Claude runs the tool on real files only when Vivek calls the skill and gives the paths. | Vivek (P43) | Files and their outputs outside the repo cannot be committed by mistake. Cost: no ignore line as a safety net if a raw file is dropped into the repo. |
+| D65 | `audit/` is folded into `case-study/`: the Part 1 script, its settings and the masked issue list sit together, labelled as evidence and not part of the tool. Both issue lists are kept: the masked one is the Part 1 deliverable, `private/issues_full.md` is the answer key for checking the first real run. | Vivek (P44) | The skill is the only tool; a script at root looked like a second one. |

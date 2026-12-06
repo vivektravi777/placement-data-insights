@@ -404,7 +404,7 @@ refused sheet: only after the person acknowledges the missing sheet in the sitti
 | `added_by`, `added_on` | `seed` / a name | Who and when |
 
 Starts with general headings only. Nothing copied from the real files or from
-`audit/audit_config.json`.
+`case-study/audit_config.json`.
 
 `master/layouts.csv`: one row per confirmed layout
 

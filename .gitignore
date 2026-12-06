@@ -1,5 +1,4 @@
-# Confidential institute data and generated outputs - never commit
-data/raw/
+# Generated outputs and private files - never commit. Real input files live outside this repo.
 output/
 private/
 

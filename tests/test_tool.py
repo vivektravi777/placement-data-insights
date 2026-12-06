@@ -1,6 +1,7 @@
 """Tests on made-up sample files only. Run:  python -m unittest discover -s tests -v
 
-Each test copies master/ to a temporary folder, so the repo's master lists are never touched.
+The code under test is the skill: skills/raw-data-cleanup/scripts. Each test copies the skill's
+master/ to a temporary folder, so the skill's master lists are never touched.
 """
 import datetime
 import os
@@ -11,7 +12,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "src"))
+SKILL = os.path.join(ROOT, "skills", "raw-data-cleanup")
+sys.path.insert(0, os.path.join(SKILL, "scripts"))
 sys.path.insert(0, HERE)
 
 import clean            # noqa: E402
@@ -21,9 +23,9 @@ import pipeline         # noqa: E402
 from master import Master   # noqa: E402
 from xlsx_io import read_xlsx   # noqa: E402
 
-SAMPLES = os.path.join(HERE, "samples")
+SAMPLES = os.path.join(ROOT, "samples")
 LAYOUT_FIELDS = {"header_row", "column_mapping", "column_conflict", "pay_unit", "pay_range", "year_meaning",
-                 "year_missing", "table_shape", "table_split", "make_alumni_ids", "refused_acknowledge", "csv_delimiter"}
+                 "year_missing", "table_shape", "table_split", "make_alumni_ids", "refused_acknowledge", "csv_delimiter", "year_overlap"}
 
 
 def sample(name):
@@ -92,7 +94,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="cleanup_test_")
         self.master = os.path.join(self.tmp, "master")
-        shutil.copytree(os.path.join(ROOT, "master"), self.master)
+        shutil.copytree(os.path.join(SKILL, "master"), self.master)
         self.inst = Master(self.master).add_institute("Demo Institute of Technology")
         self.minute = 0
 
@@ -396,7 +398,11 @@ class MoreShapes(Base):
                           "Program,Branch,Company,Package (LPA)\nB.Tech,Civil Engineering,Northwind Systems,6.5\n,,,\n"
                           "Branch,Recruiter,Salary (LPA)\nMechanical Engineering,Globex Engineering,4.2\n")
         res = self.start([path])
-        self.assertEqual(self.layout_items(res), [])
+        # two tables for one year on one sheet: read as two tables, and the person says how they relate
+        self.assertEqual([i["field"] for i in self.layout_items(res)], ["year_overlap"])
+        self.assertIn("(table 2)", res.pending_items[0]["options"])
+        self.decide(self.layout_items(res)[0], "changed", "keep_both")
+        res = self.again()
         self.assertEqual(sorted(r[6] for r in res.placements), [4.2, 6.5])
         self.assertIn("2 tables found", self.notes(res))
 
@@ -463,6 +469,9 @@ class MoreShapes(Base):
         self.assertEqual([i["field"] for i in self.layout_items(res)], ["table_split"])
         self.decide(res.pending_items[0], "changed", "separate")
         res = self.again()
+        self.assertEqual([i["field"] for i in self.layout_items(res)], ["year_overlap"])     # two tables, one year
+        self.decide(self.layout_items(res)[0], "changed", "keep_both")
+        res = self.again()
         self.assertEqual(sorted(r[6] for r in res.placements), [4.2, 6.5])
 
     def test_workbooks_open_in_another_reader(self):
@@ -475,7 +484,7 @@ class MoreShapes(Base):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             wb = openpyxl.load_workbook(self.ops)
-        self.assertEqual(wb.sheetnames[:3], ["README", "run_summary", "column_mapping"])
+        self.assertEqual(wb.sheetnames[:5], ["README", "run_summary", "row_balance", "before_after", "column_mapping"])
         self.assertEqual(wb["column_mapping"]["F2"].value, "Program")
 
 
@@ -572,7 +581,8 @@ class DemoRun(Base):
         except ImportError:
             pass
         self.assertEqual([s.name for s in read_xlsx(self.ops)],
-                         ["README", "run_summary", "column_mapping", "held_rows", "review_queue", "change_log", "audit"])
+                         ["README", "run_summary", "row_balance", "before_after", "column_mapping", "held_rows",
+                          "review_queue", "change_log", "audit", "suggestions"])
         for r in sheet(upload, "placements_clean"):
             self.assertIsInstance(r["pay_lpa"], (int, float))
             self.assertTrue(r["company_id"].startswith("C-"))
@@ -601,7 +611,7 @@ class DemoRun(Base):
         os.makedirs(other)
         make_samples.demo_files(out=other, shuffle=99)
         self.master = os.path.join(self.tmp, "master2")
-        shutil.copytree(os.path.join(ROOT, "master"), self.master)
+        shutil.copytree(os.path.join(SKILL, "master"), self.master)
         Master(self.master).add_institute("Demo Institute of Technology")
         res4 = self.start([os.path.join(other, "demo_placements.xlsx")], [os.path.join(other, "demo_alumni.csv")])
         res4 = self.sit(res4)
@@ -752,8 +762,14 @@ class Defects(Base):
         self.assertEqual(sorted(r[6] for r in res.placements), [6.5, 8])             # 800000 is 8 LPA
         held = res.pending_held
         self.assertEqual([h["hold_reason"] for h in held], ["pay_unreadable"])       # 45000 LPA cannot be right
+        # a typed pay must fit the LPA range too (ruling P40): the row stays held and the person is asked again
         decide.record(self.run_dir, [held[0]["held_id"]], "changed", "pay=250", "Asha", kind="held")
-        self.assertEqual(sorted(r[6] for r in self.again().placements), [6.5, 8, 250])   # a person's pay is taken
+        res = self.again()
+        self.assertEqual(sorted(r[6] for r in res.placements), [6.5, 8])
+        self.assertIn("pay_confirmed=yes", res.pending_held[0]["suggestion"])
+        # a rare pay is taken once the person confirms it
+        decide.record(self.run_dir, [held[0]["held_id"]], "changed", "pay=250;pay_confirmed=yes", "Asha", kind="held")
+        self.assertEqual(sorted(r[6] for r in self.again().placements), [6.5, 8, 250])
 
     def test_the_same_thing_learned_by_two_people_is_read_once(self):
         m = Master(self.master)
@@ -847,7 +863,7 @@ class Defects(Base):
         import subprocess
 
         def cli(script, *args):
-            p = subprocess.run([sys.executable, os.path.join(ROOT, "src", script)] + list(args),
+            p = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", script)] + list(args),
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             return p.returncode, p.stdout + p.stderr
 
@@ -1267,7 +1283,7 @@ class Defects(Base):
 class Rules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.m = Master(os.path.join(ROOT, "master"))
+        cls.m = Master(os.path.join(SKILL, "master"))
 
     def test_founder_titles(self):
         f = lambda t: clean.founder(self.m, t)      # noqa: E731
@@ -1383,6 +1399,479 @@ class Rules(unittest.TestCase):
             self.assertEqual(self.m.t[name], [], name)
         self.assertFalse([r for r in self.m.t["branches"] if r["institute_id"]])
         self.assertFalse([r for r in self.m.t["column_aliases"] if r["institute_id"]])
+
+
+# ============================================================ seventh independent check (before the first real run)
+
+class Check7(Base):
+    """One test per open issue of the seventh check. `p` reads a cell under an LPA column with the usual limits."""
+
+    @staticmethod
+    def p(value, unit="lpa", rule=""):
+        return clean.parse_pay(value, unit, rule, lpa_min=0.5)
+
+    def held(self, value, unit="lpa", rule=""):
+        lpa, _, problem = self.p(value, unit, rule)
+        self.assertIsNone(lpa, value)
+        self.assertTrue(problem, value)
+        return problem
+
+    def test_issue1_a_length_of_time_is_not_a_pay(self):
+        self.held("1 year")
+        self.held("2 years")
+        self.held("6 month")
+        for rule in ("lower", "upper", "middle"):
+            self.held("1-2 year", rule=rule)
+        self.assertEqual(self.p("6 per annum")[0], 6)             # "per annum" is still a unit
+        self.assertEqual(self.p("600000 a year", "per_cell")[0], 6)
+
+    def test_issue1_a_dangling_dash_is_not_dropped(self):
+        self.held("6 -")
+        self.held("6-")
+        self.held("6 - LPA")
+        self.assertEqual(self.p("45,000/-", "rupees_per_month")[0], 5.4)   # "/-" is the rupee mark, not a dash
+
+    def test_issue1_a_date_is_not_a_pay_range(self):
+        for rule in ("lower", "upper", "middle"):
+            self.assertIn("date or a year", self.held("12-2023", rule=rule))
+        self.assertEqual(self.p("15000-25000", "rupees_per_month", "lower")[0], 1.8)  # a real rupee range still reads
+
+    def test_issue1_a_letter_after_the_number_is_not_dropped(self):
+        for bad in ("6a", "6 p", "6 a", "6 m", "6 per"):
+            self.held(bad)
+        self.assertEqual(self.p("6 p.a.")[0], 6)
+        self.assertEqual(self.p("45000 p.m.", "per_cell")[0], 5.4)
+
+    def test_issue2_held_for_the_true_reason_not_the_lower_limit(self):
+        self.assertIn("too small to be a salary", self.held("Rs 6.5 per annum"))
+        for bad in ("6 month", "10 a.m.", "6.50,000"):
+            self.assertIn("cannot be read as one number", self.held(bad), bad)
+        # the same cells are held when there is no lower limit at all
+        for bad in ("Rs 6.5 per annum", "6 month", "10 a.m.", "6.50,000"):
+            self.assertIsNone(clean.parse_pay(bad, "lpa", "", lpa_min=0)[0], bad)
+        self.assertEqual(self.p("Rs.6,50,000", "per_cell")[0], 6.5)           # "Rs." before the digits is not a decimal point
+        self.assertEqual(self.p("Rs.6,50,000 per annum", "per_cell")[0], 6.5)
+
+    def test_issue3_a_pay_cell_with_no_number_never_crashes(self):
+        for empty in (float("nan"), float("inf"), float("-inf")):
+            self.assertIn("not a number", self.held(empty))
+        for text in ("NA", "-", "--", "Not disclosed", "TBD", "as per norms", "#VALUE!", "LPA", "Rs.", "/-", " ", ""):
+            for unit in ("lpa", "per_cell", "rupees_per_year", "rupees_per_month", None):
+                self.held(text, unit)
+        # in a file: the row is held for a person, the run goes on
+        res = self.start([self.write("nopay_2022-23.csv", "Program,Branch,Company,Package (LPA)\n"
+                                     "B.Tech,Civil Engineering,Northwind Systems,Not disclosed\n"
+                                     "B.Tech,Civil Engineering,Globex Engineering,1 year\n"
+                                     "B.Tech,Civil Engineering,Initrode Analytics,6 -\n"
+                                     "B.Tech,Civil Engineering,Bluepeak Motors,5\n")])
+        self.assertEqual([h["hold_reason"] for h in res.pending_held], ["pay_unreadable"] * 3)
+        self.assertEqual(res.counts["placements"]["records"], 4)
+
+    def test_issue4_ordinary_spellings_are_read(self):
+        self.assertEqual(self.p("CTC 6.5 LPA", "per_cell")[0], 6.5)
+        self.assertEqual(self.p("CTC: 6.5 LPA", "per_cell")[0], 6.5)
+        self.held("Rs 6-8 LPA")                                   # a range: held until a person sets the rule
+        self.assertEqual(self.p("Rs 6-8 LPA", "per_cell", "lower")[0], 6)
+        self.assertEqual(self.p("6 LPA - 8 LPA", "per_cell", "upper")[0], 8)
+        self.assertEqual(self.p("6 lakh to 8 lakh", "per_cell", "middle")[0], 7)
+        self.held("6 USD - 8 USD", rule="middle")
+        # the range question is raised for these spellings too
+        res = self.start([self.write("spell_2022-23.csv", "Program,Branch,Company,Package\n"
+                                     "B.Tech,Civil Engineering,Northwind Systems,Rs 6-8 LPA\n"
+                                     "B.Tech,Civil Engineering,Globex Engineering,6 LPA - 8 LPA\n"
+                                     "B.Tech,Civil Engineering,Initrode Analytics,CTC 6.5 LPA\n")])
+        item = [i for i in res.pending_items if i["field"] == "pay_range"][0]
+        self.assertEqual(item["rows_affected"], 2)
+        self.decide(item, "changed", "lower")
+        res = self.sit(self.again(), held=None)
+        self.assertEqual(sorted(r[6] for r in res.placements), [6, 6, 6.5])
+
+    def test_issue5_an_unsure_two_row_heading_is_asked_not_joined(self):
+        res = self.start(["s15_two_row_ambiguous.xlsx"])
+        self.assertNotIn("heading rows 1-2", self.notes(res))
+        self.assertEqual(res.counts["placements"]["records"], 0)            # nothing is read before the answer
+        item = self.layout_items(res)[0]
+        self.assertEqual((item["field"], item["suggestion"]), ("header_row", "rows 1-2"))
+        self.assertTrue(item["options"].startswith("rows 1-2 / row 1 / "), item["options"])
+        self.assertIn("may be the first data row", item["suggestion_reason"])
+        # answer 1: the first row alone. Row 2 is then data, and is not lost
+        self.decide(item, "changed", "row 1")
+        res = self.again()
+        self.assertIn("heading row 1", self.notes(res))
+        rows = {x[1]: x[2] for x in res.run.summary if x[1] in ("Data rows", "Non-data rows")}
+        self.assertEqual(rows, {"Data rows": 3, "Non-data rows": 1})
+        # answer 2: both rows. Remembered, so the same file is not asked again
+        decide.undo(self.run_dir, [item["queue_id"]], "Asha")
+        res = self.again()
+        self.decide(self.layout_items(res)[0], "changed", "rows 1-2")
+        res = self.again()
+        self.assertIn("heading rows 1-2", self.notes(res))
+        self.assertFalse([i for i in self.layout_items(res) if i["field"] == "header_row"])
+        res = self.start(["s15_two_row_ambiguous.xlsx"])
+        self.assertFalse([i for i in self.layout_items(res) if i["field"] == "header_row"])
+
+    def test_issue5_a_clear_two_row_heading_still_joins_without_a_question(self):
+        res = self.start(["s02_two_row_header.xlsx"])
+        self.assertEqual(self.layout_items(res), [])
+        self.assertIn("heading rows 1-2", self.notes(res))
+
+    def test_issue6_a_heading_row_answer_is_read_whole_or_refused(self):
+        res = self.start(["s15_two_row_ambiguous.xlsx"])
+        item = self.layout_items(res)[0]
+        for text in ("2 rows", "top 2 rows", "rows 2-1", "row 99", "the first", "row 1 or 2", "1.5", "rows 1-3"):
+            with self.assertRaises(decide.DecisionError, msg=text):
+                self.decide(item, "changed", text)
+        self.assertEqual(self.decide(item, "changed", "ROWS 1 AND 2"), [(item["queue_id"], "rows 1-2")])
+
+
+# ============================================================ ready for the first real-data test
+
+class Overlap(Base):
+    """One graduating year in two files or sheets: the tool stops and a person says keep both, keep one or merge."""
+    FILES = ["s16a_same_year.xlsx", "s16b_same_year.xlsx"]
+    A, B = "s16a_same_year.xlsx > 2022-23", "s16b_same_year.xlsx > 2022-23"
+
+    def ask(self):
+        res = self.start(self.FILES)
+        items = [i for i in res.pending_items if i["field"] == "year_overlap"]
+        self.assertEqual(len(items), 1)
+        return res, items[0]
+
+    def balance(self):
+        rows = sheet(self.ops, "row_balance")
+        self.assertEqual({r["check"] for r in rows}, {"OK"})
+        return {r["source_file"]: r for r in rows}
+
+    def test_two_files_for_one_year_stop_before_merging(self):
+        res, item = self.ask()
+        self.assertEqual(item["rows_affected"], 8)
+        self.assertEqual(item["options"], "keep_both | merge | keep_one: %s | keep_one: %s" % (self.A, self.B))
+        self.assertEqual(item["suggestion"], "")                       # the tool proposes nothing
+        self.assertEqual((res.placements, res.counts["placements"]["waiting"]), ([], 8))
+        upload, _ = pipeline.pass2(self.run_dir)
+        self.assertIsNone(upload)                                      # nothing reaches the upload before the answer
+        for bad in ("both", "keep_one", "keep_one: other.xlsx > 2022-23", "yes"):
+            with self.assertRaises(decide.DecisionError, msg=bad):
+                self.decide(item, "changed", bad)
+        with self.assertRaises(decide.DecisionError):
+            self.decide(item, "approved")                              # there is no suggestion to approve
+        with self.assertRaises(decide.DecisionError):
+            self.decide(item, "changed", "merge", by="ai", reason="looks like a re-send")
+
+    def test_keep_both_counts_every_row(self):
+        res, item = self.ask()
+        self.decide(item, "changed", "keep_both")
+        res = self.again()
+        self.assertEqual(len(res.placements), 8)
+        self.assertEqual(res.counts["placements"]["left_out"], 0)
+        self.assertNotIn("year_overlap", self.fields(res))             # asked once
+        self.assertEqual(self.balance()["ALL FILES"]["rows_out"], 8)
+        self.assertIn("Decision: keep_both (Asha)", self.notes(res))
+
+    def test_keep_one_leaves_the_other_file_out_and_says_so(self):
+        res, item = self.ask()
+        self.decide(item, "changed", "keep_one: " + self.A)
+        res = self.again()
+        self.assertEqual(len(res.placements), 4)
+        left = [h for h in res.held if h["hold_reason"] == "overlap_left_out"]
+        self.assertEqual(({h["source_file"] for h in left}, len(left)), ({"s16b_same_year.xlsx"}, 4))
+        self.assertEqual(res.pending_held, [])                         # left out by a decision: not pending
+        b = self.balance()
+        self.assertEqual((b["s16a_same_year.xlsx"]["rows_out"], b["s16b_same_year.xlsx"]["left_out_overlap"]), (4, 4))
+        res = self.sit(res)
+        upload, res = pipeline.pass2(self.run_dir)
+        self.assertEqual(len(sheet(upload, "placements_clean")), 4)
+
+    def test_merge_counts_a_record_in_both_files_once(self):
+        res, item = self.ask()
+        self.decide(item, "changed", "merge")
+        res = self.again()
+        # 16a: Northwind twice, Globex, Bluepeak. 16b: Northwind and Globex again, plus two new records
+        self.assertEqual(len(res.placements), 6)
+        nw = Master(self.master).company_by_alias["northwindsystems"]
+        self.assertEqual(len([r for r in res.placements if r[5] == nw]), 2)      # the repeat inside 16a is kept
+        left = [h for h in res.held if h["hold_reason"] == "overlap_left_out"]
+        self.assertEqual([(h["source_file"], h["decision"], h["decided_by"]) for h in left],
+                         [("s16b_same_year.xlsx", "left_out", "Asha")] * 2)
+        b = self.balance()
+        self.assertEqual((b["s16b_same_year.xlsx"]["rows_out"], b["s16b_same_year.xlsx"]["left_out_overlap"]), (2, 2))
+        self.assertEqual(b["ALL FILES"]["records"], 8)
+        # the answer can be taken back, and the question returns
+        decide.undo(self.run_dir, [item["queue_id"]], "Asha")
+        self.assertIn("year_overlap", self.fields(self.again()))
+
+    def test_two_sheets_of_one_file_for_one_year_are_asked_too(self):
+        head = ["Program", "Branch", "Company", "Package (LPA)"]
+        make_samples.xlsx("two_sheets.xlsx", [("2022-23 A", [head, ["B.Tech", "Civil Engineering", "Northwind Systems", 6]]),
+                                              ("2022-23 B", [head, ["B.Tech", "Civil Engineering", "Globex Engineering", 5]]),
+                                              ("2023-24", [head, ["B.Tech", "Civil Engineering", "Globex Engineering", 5]])],
+                          out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "two_sheets.xlsx")])
+        items = [i for i in res.pending_items if i["field"] == "year_overlap"]
+        self.assertEqual([i["rows_affected"] for i in items], [2])     # only 2023 is in two sheets
+        self.assertEqual(len(res.placements), 1)                       # the 2024 sheet is not held up
+
+    def test_different_years_are_never_asked(self):
+        res = self.start(["demo_placements.xlsx"], ["demo_alumni.csv"])
+        self.assertNotIn("year_overlap", self.fields(res))
+
+    def test_two_input_files_with_one_name_are_refused(self):
+        other = os.path.join(self.tmp, "copy")
+        os.makedirs(other)
+        shutil.copy(sample("s16b_same_year.xlsx"), os.path.join(other, "s16a_same_year.xlsx"))
+        with self.assertRaises(SystemExit) as e:
+            self.start(["s16a_same_year.xlsx", os.path.join(other, "s16a_same_year.xlsx")])
+        self.assertIn("same name", str(e.exception))
+
+
+class RealTestReadiness(Base):
+    FILES = (["demo_placements.xlsx", "s13_report.pdf"], ["demo_alumni.csv"])
+
+    def full(self):
+        res = self.sit(self.start(*self.FILES))
+        return pipeline.pass2(self.run_dir)
+
+    def test_every_sheet_is_balanced_and_nothing_is_lost(self):
+        upload, res = self.full()
+        rows = sheet(self.ops, "row_balance")
+        self.assertEqual(list(rows[0]), pipeline.BALANCE_COLS)
+        by = {(r["source_file"], r["source_sheet"]): r for r in rows}
+        self.assertEqual(by[("s13_report.pdf", None)]["check"], "NOT READ")
+        self.assertIn("PDF", by[("s13_report.pdf", None)]["note"])
+        sheets = [r for r in rows if r["state"] == "mapped"]
+        self.assertEqual(len(sheets), 4)                               # three placement sheets and the alumni file
+        for r in sheets:
+            self.assertEqual(r["check"], "OK", r)
+            self.assertEqual(r["records"], r["rows_out"] + r["waiting"] + r["held"] + r["out_of_scope"]
+                             + r["kept_out_by_decision"] + r["left_out_overlap"] + r["merged_repeats"], r)
+        p = [r for r in sheets if r["table"] == "placements"]
+        self.assertEqual(sum(r["data_rows_in"] for r in p), 113)       # 44 + 36 + 33, counted by the sample generator
+        self.assertEqual(sum(r["rows_out"] for r in p), len(sheet(upload, "placements_clean")))
+        self.assertEqual((sum(r["out_of_scope"] for r in p), sum(r["kept_out_by_decision"] for r in p)), (1, 1))
+        total = [r for r in rows if r["source_file"] == "ALL FILES" and r["table"] == "placements"][0]
+        self.assertEqual((total["records"], total["check"]), (114, "SEE LINES"))      # the pdf was not read
+        self.assertIn("2 line(s) above are not OK", total["note"])                    # and the Notes sheet was skipped
+        self.assertEqual(by[("demo_placements.xlsx", "Notes")]["check"], "NOT READ")
+        a = [r for r in sheets if r["table"] == "alumni"][0]
+        self.assertEqual((a["data_rows_in"], a["rows_out"], a["merged_repeats"], a["kept_out_by_decision"]), (59, 57, 1, 1))
+        # the same lines are in run_summary, one per file and sheet
+        per = [r for r in sheet(self.ops, "run_summary") if r["section"] == "Per sheet"]
+        self.assertEqual(len(per), 7)                  # 4 sheets, the skipped Notes sheet, the refused file, the refused count
+        self.assertEqual([r["value"] for r in per if r["measure"] == "Refused files or sheets"], [1])
+
+    def test_before_and_after_rows_sit_side_by_side(self):
+        upload, res = self.full()
+        rows = sheet(self.ops, "before_after")
+        self.assertEqual(list(rows[0]), pipeline.BEFORE_AFTER_COLS)
+        clean = {r["placement_id"]: r for r in sheet(upload, "placements_clean")}
+        audit = {r["record_id"]: r for r in sheet(self.ops, "audit")}
+        per_sheet = {}
+        for r in rows:
+            per_sheet.setdefault((r["source_file"], r["source_sheet"]), []).append(r)
+            self.assertEqual(r["raw_company"], audit[r["record_id"]]["raw_company"])       # left: as received
+            if r["table"] == "placements":
+                self.assertEqual(r["pay_lpa"], clean[r["record_id"]]["pay_lpa"])            # right: as uploaded
+        self.assertEqual(len(per_sheet), 4)
+        for rows_ in per_sheet.values():
+            self.assertTrue(5 <= len(rows_) <= 10)
+        self.assertTrue([r for r in rows if r["what_changed"] != "as received"])
+        self.assertTrue([r for r in rows if r["what_changed"] == "as received"])
+
+    def test_outputs_go_next_to_the_input_files_never_into_the_skill(self):
+        inbox = os.path.join(self.tmp, "inbox")
+        os.makedirs(inbox)
+        shutil.copy(sample("s08_unused_column.xlsx"), inbox)
+        run_dir, ops, _ = pipeline.pass1(self.master, self.inst, [os.path.join(inbox, "s08_unused_column.xlsx")], [])
+        self.assertEqual(os.path.dirname(run_dir), os.path.join(inbox, "output"))
+        self.assertEqual(os.path.dirname(ops), run_dir)
+        with self.assertRaises(SystemExit) as e:
+            pipeline.pass1(self.master, self.inst, [sample("s08_unused_column.xlsx")], [], os.path.join(SKILL, "output"))
+        self.assertIn("cannot be inside the skill folder", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(SKILL, "output")))
+
+    def test_a_run_never_changes_the_skill_folder(self):
+        import hashlib
+
+        def snapshot():
+            out = {}
+            for base, dirs, files in os.walk(SKILL):
+                dirs[:] = [d for d in dirs if d != "__pycache__"]
+                for f in files:
+                    with open(os.path.join(base, f), "rb") as fh:
+                        out[os.path.relpath(os.path.join(base, f), SKILL)] = hashlib.sha256(fh.read()).hexdigest()
+            return out
+
+        before = snapshot()
+        self.full()
+        pipeline.suggest(self.run_dir, "Pay '6 k' is held", "row 12: 6 k", "clean.py PAY_SHAPE: accept k", "40-50k ranges")
+        self.assertEqual(snapshot(), before)
+
+    def test_a_problem_with_the_tool_becomes_a_suggestion_not_an_edit(self):
+        self.full()
+        sid, written = pipeline.suggest(self.run_dir, "Pay '6 k' is held as unreadable", "demo_placements.xlsx / 2022-23 row 12: 6 k",
+                                        "scripts/clean.py PAY_SHAPE: accept 'k' as thousand rupees", "A range like 40-50k would also be read",
+                                        today="2026-01-02")
+        self.assertEqual((sid, written), ("S-1", True))
+        rows = sheet(self.ops, "suggestions")
+        self.assertEqual(list(rows[0]), pipeline.SUGGESTION_COLS)
+        self.assertEqual([(r["suggestion_id"], r["status"], r["risk"]) for r in rows],
+                         [("S-1", "open", "A range like 40-50k would also be read")])
+        open_n = [r["value"] for r in sheet(self.ops, "run_summary") if r["measure"] == "Suggestions for the tool"]
+        self.assertEqual(open_n, [1])
+        self.assertTrue([f for f in os.listdir(self.run_dir) if f.startswith("upload_")])      # the upload is still there
+        pipeline.suggest(self.run_dir, sid="S-1", status="declined", note="Vivek: no, keep holding", today="2026-01-03")
+        row = sheet(self.ops, "suggestions")[0]
+        self.assertEqual((row["status"], row["decided_on"], row["note"]), ("declined", "2026-01-03", "Vivek: no, keep holding"))
+        with self.assertRaises(SystemExit):
+            pipeline.suggest(self.run_dir, "only what, no change")
+        with self.assertRaises(SystemExit):
+            pipeline.suggest(self.run_dir, sid="S-9", status="applied")
+
+    def test_the_skill_folder_holds_everything_it_needs(self):
+        for name in ("SKILL.md", "CHANGELOG.md", "requirements.txt", "scripts/pipeline.py", "scripts/decide.py"):
+            self.assertTrue(os.path.isfile(os.path.join(SKILL, name)), name)
+        from master import HEADERS
+        files = sorted(f for f in os.listdir(os.path.join(SKILL, "master")) if f.endswith(".csv"))
+        self.assertEqual(files, sorted(k + ".csv" for k in HEADERS))
+        self.assertEqual(len(files), 18)
+        # no script reaches outside the skill folder
+        for f in os.listdir(os.path.join(SKILL, "scripts")):
+            if f.endswith(".py"):
+                with open(os.path.join(SKILL, "scripts", f), encoding="utf-8") as fh:
+                    text = fh.read()
+                for outside in ("src/", "schema/", "tests/", "samples/", "data/raw"):
+                    self.assertNotIn(outside, text, "%s mentions %s" % (f, outside))
+
+    def test_demo_workbooks_are_kept_for_a_look(self):
+        # the two workbooks of one made-up run, kept in samples/demo_output/ (ignored by git)
+        res = self.sit(self.start(["demo_placements.xlsx"], ["demo_alumni.csv"]))
+        upload, res = pipeline.pass2(self.run_dir)
+        keep = os.path.join(SAMPLES, "demo_output")
+        shutil.rmtree(keep, ignore_errors=True)
+        os.makedirs(keep)
+        shutil.copy(upload, keep)
+        shutil.copy(self.ops, keep)
+        self.assertEqual(len(os.listdir(keep)), 2)
+
+
+# ============================================================ eighth independent check
+
+class Check8(Base):
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+    ROW = "2022-23,B.Tech,Civil Engineering,%s,%s\n"
+
+    def two(self, b_rows, folder):
+        d = os.path.join(self.tmp, folder)
+        os.makedirs(d)
+        paths = []
+        for name, rows in (("a.csv", [("Northwind Systems", 6)]), ("b.csv", b_rows)):
+            paths.append(os.path.join(d, name))
+            with open(paths[-1], "w", encoding="utf-8") as f:
+                f.write(self.HEAD + "".join(self.ROW % r for r in rows))
+        return paths
+
+    def test_1_an_overlap_answer_is_not_reused_for_files_with_other_contents(self):
+        res = self.start(self.two([("Northwind Systems", 6), ("Initrode Analytics", 9)], "run1"))
+        item = [i for i in res.pending_items if i["field"] == "year_overlap"][0]
+        self.decide(item, "changed", "keep_one: a.csv > a")
+        self.assertNotIn("year_overlap", self.fields(self.again()))
+        # same file names, b.csv now holds other rows: the old answer does not cover them
+        res = self.start(self.two([("Globex Engineering", 5), ("Bluepeak Motors", 7)], "run2"))
+        self.assertIn("year_overlap", self.fields(res))
+        self.assertEqual(res.counts["placements"]["left_out"], 0)
+        # the very same files again: not asked twice
+        res = self.start(self.two([("Northwind Systems", 6), ("Initrode Analytics", 9)], "run3"))
+        self.assertNotIn("year_overlap", self.fields(res))
+
+    def test_2_a_held_row_decision_is_not_reused_in_another_sheet(self):
+        head = ["Program", "Branch", "Company", "Package (LPA)"]
+        row = ["B.Tech", "Civil Engineering", None, 5]
+        make_samples.xlsx("one.xlsx", [("2022-23", [head, row])], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "one.xlsx")])
+        decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "changed", "company=Acme Castings", "Asha", kind="held")
+        self.assertEqual(self.again().pending_held, [])
+        make_samples.xlsx("two.xlsx", [("2023-24", [head, row])], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "two.xlsx")])
+        self.assertEqual([h["hold_reason"] for h in res.pending_held], ["company_missing"])   # asked, not filled in
+        self.assertEqual(res.placements, [])
+        # two sheets of one workbook with the same row: two held rows, two IDs
+        make_samples.xlsx("both.xlsx", [("2020-21", [head, row]), ("2021-22", [head, row])], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "both.xlsx")])
+        self.assertEqual(len({h["held_id"] for h in res.pending_held}), 2)
+        # the same file again keeps its decision
+        res = self.start([os.path.join(self.tmp, "one.xlsx")])
+        self.assertEqual(res.pending_held, [])
+
+    def test_3_a_typed_pay_must_fit_the_lpa_range(self):
+        res = self.start([self.write("typed.csv", self.HEAD + self.ROW % ("Northwind Systems", "abc"))])
+        hid = res.pending_held[0]["held_id"]
+        for bad in ("pay=45000", "pay=0.1", "pay=250"):
+            decide.record(self.run_dir, [hid], "changed", bad, "Asha", kind="held")
+            res = self.again()
+            self.assertEqual((res.placements, len(res.pending_held)), ([], 1), bad)
+            self.assertIn("must be in LPA", res.pending_held[0]["suggestion"], bad)
+        upload, _ = pipeline.pass2(self.run_dir)
+        self.assertIsNone(upload)
+        decide.record(self.run_dir, [hid], "changed", "pay=800000", "Asha", kind="held")     # fixed rule: 8 LPA
+        self.assertEqual([r[6] for r in self.again().placements], [8])
+
+    def test_4_two_tables_on_one_sheet_are_balanced_each(self):
+        head = ["Year", "Program", "Branch", "Company", "Package (LPA)"]
+        rows = [["2022-23", "B.Tech", "Civil Engineering", "Northwind Systems", 6],
+                ["2022-23", "B.Tech", "Civil Engineering", "Globex Engineering", 5]]
+        make_samples.xlsx("twice.xlsx", [("S", [head] + rows + [[None] * 5, head[:4] + ["CTC (LPA)"]] + rows)], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "twice.xlsx")])
+        item = [i for i in res.pending_items if i["field"] == "year_overlap"][0]
+        self.assertEqual(res.placements, [])
+        self.decide(item, "changed", "merge")
+        res = self.again()
+        self.assertEqual(len(res.placements), 2)
+        by = {r["source_sheet"]: r for r in sheet(self.ops, "row_balance") if r["source_file"] == "twice.xlsx"}
+        self.assertEqual({k: (v["data_rows_in"], v["records"], v["rows_out"], v["left_out_overlap"], v["check"]) for k, v in by.items()},
+                         {"S": (2, 2, 2, 0, "OK"), "S (table 2)": (2, 2, 0, 2, "OK")})
+
+    def test_5_every_sheet_has_a_line_in_the_balance(self):
+        head = ["Program", "Branch", "Company", "Package (LPA)"]
+        make_samples.xlsx("mixed.xlsx", [("2022-23", [head, ["B.Tech", "Civil Engineering", "Northwind Systems", 6]]),
+                                         ("Notes", [["Prepared by the placement cell"], ["Figures are provisional"]]),
+                                         ("Numbers", [[1, 2, 3], [4, 5, 6]]),
+                                         ("Blank", [])], out=self.tmp)
+        same = os.path.join(self.tmp, "mixed copy.xlsx")
+        shutil.copy(os.path.join(self.tmp, "mixed.xlsx"), same)
+        res = self.start([os.path.join(self.tmp, "mixed.xlsx"), same,
+                          self.write("ask_2022-23.csv", "Firm name,Wing,Amount\nNorthwind Systems,Civil,6\n")])
+        rows = sheet(self.ops, "row_balance")
+        by = {(r["source_file"], r["source_sheet"]): (r["state"], r["check"]) for r in rows}
+        self.assertEqual(by[("mixed.xlsx", "2022-23")], ("mapped", "OK"))
+        for name in ("Notes", "Numbers", "Blank"):
+            self.assertEqual(by[("mixed.xlsx", name)], ("skipped", "NOT READ"), name)
+        self.assertEqual(by[("mixed copy.xlsx", None)], ("skipped", "NOT READ"))
+        self.assertEqual(by[("ask_2022-23.csv", "ask_2022-23")], ("waiting for layout answers", "WAITING"))
+        notes = {(r["source_file"], r["source_sheet"]): r["note"] for r in rows}
+        self.assertIn("one column", notes[("mixed.xlsx", "Notes")])
+        self.assertIn("header_row", notes[("ask_2022-23.csv", "ask_2022-23")])
+        total = [r for r in rows if r["source_file"] == "ALL FILES"][0]
+        self.assertEqual(total["check"], "SEE LINES")
+
+    def test_6_pass_1_after_an_undo_removes_the_old_upload(self):
+        res = self.start(["s16a_same_year.xlsx", "s16b_same_year.xlsx"])
+        item = [i for i in res.pending_items if i["field"] == "year_overlap"][0]
+        self.decide(item, "changed", "keep_both")
+        self.sit(self.again())
+        upload, _ = pipeline.pass2(self.run_dir)
+        self.assertTrue(os.path.exists(upload))
+        decide.undo(self.run_dir, [item["queue_id"]], "Asha")
+        res = self.again()
+        self.assertIn("year_overlap", self.fields(res))
+        self.assertFalse([f for f in os.listdir(self.run_dir) if f.startswith("upload_")])
+
+    def test_7_the_output_folder_guard_ignores_letter_case(self):
+        for inside in (os.path.join(SKILL, "out2"), os.path.join(SKILL.lower(), "out2"), os.path.join(SKILL.upper(), "OUT2"),
+                       os.path.join(SKILL, "scripts", "..", "out2")):
+            with self.assertRaises(SystemExit, msg=inside):
+                pipeline.default_out(inside, [])
+        self.assertFalse(os.path.exists(os.path.join(SKILL, "out2")))
+        self.assertEqual(pipeline.default_out(os.path.join(self.tmp, "o"), []), os.path.abspath(os.path.join(self.tmp, "o")))
 
 
 if __name__ == "__main__":

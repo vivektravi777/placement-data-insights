@@ -1,3 +1,3 @@
-# master/ is shared through git. When two people add rows to the same list, keep both
+# skills/raw-data-cleanup/master/ is shared through git. When two people add rows to the same list, keep both
 # (the tool reads an exact repeat once).
-master/*.csv merge=union
+skills/raw-data-cleanup/master/*.csv merge=union

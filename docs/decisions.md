@@ -1,13 +1,13 @@
 # Key decisions
 
-Who decided, what, and why. Newest last. Counts come from `src/audit.py`.
+Who decided, what, and why. Newest last. Counts come from `audit/audit.py`.
 
 | ID | Decision | Decided by | Why |
 |---|---|---|---|
 | D01 | Raw files are copied into `data/raw/`, never edited, never committed. | Vivek | Confidential institute data. File fingerprints are printed in every issue list so anyone can prove the data was not altered. |
 | D02 | Two issue lists from one run: private (`output/`, real values) and public (`docs/`, masked). | Vivek | Proof needs real examples; the submission must not leak them. Masking keeps the shape (`Xxxxx` vs `XXXXX`) so case and spacing problems stay visible. |
 | D03 | The audit uses only standard Python. No packages. | Claude | Ops can run it on any machine with Python. Nothing to install, nothing to break across 40 institutes. Cost: the Excel reader is hand-written and handles plain `.xlsx` only, not `.xls` or password-protected files. |
-| D04 | Headings are matched through a list in `schema/audit_config.json`. An unknown heading is reported, never guessed. | Claude | Five sheets from one institute already use four heading sets. Guessing silently would put pay in the wrong column for some future institute. |
+| D04 | Headings are matched through a list in `audit/audit_config.json`. An unknown heading is reported, never guessed. | Claude | Five sheets from one institute already use four heading sets. Guessing silently would put pay in the wrong column for some future institute. |
 | D05 | Every issue is tagged Tool / Human / Limit. | Vivek asked; Claude defined | Tool = safe and identical every time. Human = one decision, then saved and reused. Limit = cannot be fixed; must be printed beside the insight. This is what lets ops run mostly unsupervised: they only stop on Human items. |
 | D06 | Vivek's 12 issues: 9 right, 3 partly right, 0 wrong. | Checked by Claude | Partly right: (5) "duplicates" cannot be proven or disproven; (7) one UUID repeats, not several; (6) the ID shape is valid but its meaning needed a ruling. |
 | D07 | Identical placement rows are never removed. | Vivek | 2,827 of 4,004 rows have an identical twin. With no student ID, a row pasted twice looks the same as two students with the same offer. Deleting would destroy real offers. |
@@ -60,7 +60,7 @@ Who decided, what, and why. Newest last. Counts come from `src/audit.py`.
 - Two company names were reported as possibly "damaged characters". The script shows they
   are valid: one curly apostrophe and one accented letter. No damaged characters exist in
   either file. The odd display was the terminal, not the data.
-- Config file is `schema/audit_config.json`, not `schema/column_aliases.json` as the plan
+- Config file is `audit/audit_config.json`, not `schema/column_aliases.json` as the plan
   said. It holds the heading lists plus the other settings, so one file was simpler.
 
 ## Known limits of the audit itself
@@ -72,3 +72,30 @@ Who decided, what, and why. Newest last. Counts come from `src/audit.py`.
   headings will show up as "heading not recognised".
 - "Nearly the same" company pairs use a similarity score. It misses typos in short names
   and can pair two truly different companies. That is why those are Human items.
+
+## Ready for the first real-data test (P38, P39)
+
+| # | Decision | Decided by | Why |
+|---|---|---|---|
+| D46 | The skill is one self-contained folder, `skills/raw-data-cleanup/` (instructions, scripts, 18 master lists). `src/`, root `master/`, `schema/`, `skill/` are gone; a 7-line pointer in `.claude/skills/` makes the slash command work. | Vivek (P38, popup) | One copy of each thing; anyone can install just the folder. |
+| D47 | "Fixed" rule files are never hand-edited, but `decide.py` may still add a row to `sectors`, `role_families`, `offer_tags`, `founder_titles` for a decision a person made. Stays at 18 files. | Vivek (popup) | The person decides; splitting the files would add four more. |
+| D48 | One graduating year in two files or sheets stops for a person: keep both, keep one, or merge. Merge = each distinct clean record (degree, branch, company, pay) is kept as many times as the source that has it most. Placements only. | Vivek (P38, popup); exact rule by Claude | Two files for a year were double-counted silently. Alumni already follow one UUID = one alumnus. |
+| D49 | The tests keep one made-up demo run's two workbooks in `samples/demo_output/` (ignored). | Vivek (popup) | A fresh example to open without a separate sample run. |
+| D50 | Outputs go to `<folder of the first input file>/output/<run_id>/`. The tool refuses an output folder inside the skill, and refuses two input files with the same name. | Vivek (P38); details by Claude | Outputs never mix with the tool. Counts and questions name a file by its name. |
+| D51 | Pay: `year` and `month` are unit words only after `per` or `a`; `p`, `a`, `m` only as `p a`, `p m`; a dash outside a range, a range ending in a calendar year, and `6.50,000` are held. A rupee amount under 1000 stated in the cell is held as "too small to be a salary". NaN is held, not a crash. | Vivek asked for the fix; rules by Claude | Check 7: `1 year` read as 1 LPA, `6 -` as 6, `12-2023` as 12. |
+| D52 | Pay: `CTC 6.5 LPA`, `Rs 6-8 LPA`, `6 LPA - 8 LPA` are read; the range question is raised for the range forms. | Claude (in the approved plan) | Ordinary spellings; holding them only makes work. |
+| D53 | A two-row heading is joined without a question only when the lower row names two known fields, or a saved layout or answer says so. Otherwise the person picks `rows 1-2` or `row 1`. | Vivek asked for the fix; rule by Claude | Check 7: a first data row was swallowed as a heading row. |
+| D54 | Ops workbook gains `row_balance`, `before_after`, `suggestions`. The same per-sheet lines are in `run_summary` and printed after each pass. | Vivek (P38) | He must be able to check nothing was lost and show before / after. |
+| D55 | Change control: SKILL.md rule, `suggestions` sheet with `pipeline.py suggest`, `.claude/settings.json` ask rules, `CHANGELOG.md` with a version. | Vivek (P38) | The skill never changes itself without his yes. |
+
+## After the eighth independent check (P40)
+
+| # | Decision | Decided by | Why |
+|---|---|---|---|
+| D56 | A year-overlap answer is keyed on the year, the source names and the files' fingerprints. | Vivek approved the fix; key by Claude | Same file names with other rows reused an old answer. |
+| D57 | A held row's ID includes its file and sheet (and table number). | Vivek approved; detail by Claude | A decision leaked to a same-looking row in another year. Cost: the same row in a renamed file is asked again. |
+| D58 | A typed pay must fit the LPA range. Outside it, the row stays held and the person is asked again; `pay_confirmed=yes` takes a rare pay. Replaces the earlier "typed pay is not checked" (design 18 row 54). | Vivek (P40); the confirm word by Claude | "because the heading is lpa it should need to match in lpa". |
+| D59 | Two tables on one sheet are two sources: the same year raises the overlap question, and each has its own balance line. | Vivek approved | Double count with no question. Cost: a sheet with one table per branch is asked once per year. |
+| D60 | Every skipped sheet, duplicate file and waiting sheet has a `row_balance` line; the total line is `SEE LINES` unless every line is OK. | Vivek approved | Nothing may be left out silently. |
+| D61 | Pass 1 always removes an upload workbook from an earlier pass 2. | Vivek approved | A stale upload outlived an undone answer. |
+| D62 | Check 8 defect 8 is not fixed: `6 per annum`, `CTC 6.5`, `1.2 cr`, `45K per month` under a heading with no unit stay held. | Vivek (popup) | Held rows cost an answer; a looser reader can cost a wrong pay. |

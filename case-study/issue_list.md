@@ -1,6 +1,6 @@
 # Data issue list
 
-Made by `src/audit.py`. The raw files were only read, never changed.
+Made by `audit/audit.py`. The raw files were only read, never changed.
 Company and designation values are masked: `X` = capital letter, `x` = small letter, `9` = digit.
 `[space]` = a stray space, `[NBSP]` = a hidden non-breaking space, `[?]` = a damaged character.
 
@@ -38,7 +38,7 @@ Issues found: **38** (Tool 12, Human 17, Limit 9).
 
 | ID | File | Issue | Count | Severity | Fix by | Why it matters | What ops does |
 |---|---|---|---|---|---|---|---|
-| P01 | Placement | Column headings differ between sheets | 4 | High | Tool | Sheets cannot be stacked into one table until every heading maps to one standard name. | Tool maps headings using schema/audit_config.json. Stray spaces in headings are ignored. |
+| P01 | Placement | Column headings differ between sheets | 4 | High | Tool | Sheets cannot be stacked into one table until every heading maps to one standard name. | Tool maps headings using audit/audit_config.json. Stray spaces in headings are ignored. |
 | P04 | Placement | Blank rows inside the data | 439 | Medium | Tool | Row counts overstate the number of offers if blank rows are counted. | Tool drops rows where every cell is empty and reports how many. |
 | P05 | Placement | Branch is written differently across and within sheets | 54 | High | Human | Branch-wise counts and salary bands split across labels. Short and long forms (for example a short code in one year, the full name in another) need a human-approved map. | Tool fixes case, spacing and dash typing. A person approves one branch map per institute; the tool then applies it and stops on any label not in the map. |
 | P06 | Placement | Branch is split over two columns in some sheets | 1 | Medium | Tool | The same field has a different shape in different years. | Tool joins the two columns into one branch field. |

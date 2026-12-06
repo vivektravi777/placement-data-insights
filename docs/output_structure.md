@@ -265,3 +265,49 @@ Rows 1 and 2 are identical in the raw file: two hires, occurrence 01 and 02.
 | 2021 | 310 | 74 | 6.5 | 40 | 110 | 95 | 55 | 10 | 84 | 19 | 0.23 | estimate |
 | 2023 | 355 | 81 | 7.0 | 35 | 120 | 120 | 65 | 15 | 22 | 6 | (blank) | too few to read |
 | 2024 | 290 | 66 | 7.0 | 30 | 95 | 100 | 55 | 10 | 0 | 0 | (blank) | no alumni yet |
+
+## Added for the first real-data test (P38)
+
+Ops log sheet order: `README`, `run_summary`, `row_balance`, `before_after`, `column_mapping`,
+`held_rows`, `review_queue`, `change_log`, `audit`, `suggestions`.
+
+### `row_balance` - one row per file and sheet
+
+| Column | Example | Meaning |
+|---|---|---|
+| `table` | placements | placements or alumni |
+| `source_file`, `source_sheet` | demo_placements.xlsx, 2022-23 | `ALL FILES` on the total line |
+| `state` | mapped | mapped, waiting for layout answers, refused, total |
+| `data_rows_in` | 36 | Data rows read from the sheet |
+| `records` | 37 | Records built from them (differs when a wide sheet is reshaped or a held row is split) |
+| `rows_out` | 35 | Clean + auto-fixed |
+| `waiting`, `held` | 0, 0 | Still open |
+| `out_of_scope` | 1 | A person confirmed it is not a placement |
+| `kept_out_by_decision` | 1 | Rejected in the sitting |
+| `left_out_overlap` | 0 | Left out by a year-overlap answer |
+| `merged_repeats` | 0 | Alumni: identical repeats of one ID |
+| `check` | OK | OK, MISMATCH, WAITING, NOT READ |
+| `note` | | Refusal reason, or why records differ from data rows |
+
+### `before_after` - raw rows next to clean rows
+
+Per sheet: the first 5 records, then up to 5 records the tool changed.
+
+| Left (as received) | | Right (as cleaned) |
+|---|---|---|
+| `table`, `source_file`, `source_sheet`, `source_row`, `raw_year_or_batch`, `raw_program`, `raw_branch`, `raw_company`, `raw_pay`, `raw_designation` | `->` | `record_id`, `graduating_year`, `degree`, `branch`, `company`, `pay_lpa`, `role`, `what_changed` |
+
+Example: `Acme Castings (P)`, `650000` -> `Acme Castings`, `6.5`, `company: offer_tag_moved; pay_lpa: pay_unit_converted`.
+
+### `suggestions` - problems with the tool itself
+
+`suggestion_id` (S-1), `logged_on`, `what_went_wrong`, `example_row`, `proposed_change`,
+`risk`, `status` (open, applied, declined), `decided_on`, `note`.
+
+### `run_summary` and `held_rows` additions
+
+- `run_summary`: section `Per sheet` (one line per file and sheet, same numbers as
+  `row_balance`), `Refused files or sheets`, `of which out of scope`,
+  `Left out by a year-overlap decision`, `Suggestions for the tool`.
+- `held_rows`: reason `overlap_left_out`, decision `left_out`, id `L-XXXXXX`.
+- `review_queue`: field `year_overlap`.

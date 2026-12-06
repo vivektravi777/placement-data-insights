@@ -1,0 +1,2 @@
+# The tool runs on standard Python 3.10+. One package, needed only to read old .xls files.
+xlrd>=2.0

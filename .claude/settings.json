@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/skills/raw-data-cleanup/SKILL.md)",
+      "Edit(/skills/raw-data-cleanup/CHANGELOG.md)",
+      "Edit(/skills/raw-data-cleanup/references/**)",
+      "Edit(/skills/raw-data-cleanup/scripts/**)",
+      "Edit(/skills/raw-data-cleanup/master/placeholders.csv)",
+      "Edit(/skills/raw-data-cleanup/master/seniority_rules.csv)",
+      "Edit(/skills/raw-data-cleanup/master/salary_bands.csv)",
+      "Edit(/skills/raw-data-cleanup/master/settings.csv)",
+      "Edit(/skills/raw-data-cleanup/master/sectors.csv)",
+      "Edit(/skills/raw-data-cleanup/master/role_families.csv)",
+      "Edit(/skills/raw-data-cleanup/master/offer_tags.csv)",
+      "Edit(/skills/raw-data-cleanup/master/founder_titles.csv)",
+      "Edit(/.claude/skills/raw-data-cleanup/**)",
+      "Edit(/.claude/settings.json)"
+    ]
+  }
+}

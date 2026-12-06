@@ -1,4 +1,4 @@
-"""Build the made-up sample files in tests/samples/.
+"""Build the made-up sample files in samples/.
 
 Every company, person and institute here is invented. Nothing comes from a real file.
 
@@ -14,10 +14,11 @@ import sys
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "skills", "raw-data-cleanup", "scripts"))
 from xlsx_io import write_xlsx   # noqa: E402
 
-OUT = os.path.join(HERE, "samples")
+OUT = os.path.join(ROOT, "samples")
 CSE, ME, CE = "Computer Science and Engineering", "Mechanical Engineering", "Civil Engineering"
 
 
@@ -93,6 +94,21 @@ def layout_samples():
         f.write(b"%PDF-1.4\n% made-up file for a refusal test\n")
     with open(os.path.join(OUT, "s13_not_a_workbook.xlsx"), "wb") as f:
         f.write(b"This is not a real workbook. It is plain text with an Excel name.\n")
+
+
+def extra_samples():
+    """Samples added for the first real-data test: an unsure two-row heading, and one year in two files."""
+    # 15 "Company" merged over two columns, then a text-only row: a second heading row, or the first data row?
+    xlsx("s15_two_row_ambiguous.xlsx", [("2022-23", [["Company", None, "Offer"], ["Stream", "Pune", "NA"],
+                                                     ["Northwind Systems", "Pune", "5 LPA"],
+                                                     ["Globex Engineering", "Pune", "6 LPA"]],
+                                         {"header": False, "merges": [(0, 0, 0, 1)]})])
+    # 16 two different files for the same graduating year. Two rows are in both files; the first is in 16a twice
+    head = ["Program", "Branch", "Company", "Package (LPA)"]
+    both = [["B.Tech", CSE, "Northwind Systems", 6], ["B.Tech", ME, "Globex Engineering", 4.5]]
+    xlsx("s16a_same_year.xlsx", [("2022-23", [head] + both + [both[0]] + [["B.Tech", CE, "Bluepeak Motors", 5]])])
+    xlsx("s16b_same_year.xlsx", [("2022-23", [head] + both + [["B.Tech", CSE, "Initrode Analytics", 7.5],
+                                                               ["B.Tech", ME, "Quillfeather Labs", 12]])])
 
 
 def demo_files(out=None, shuffle=None):
@@ -184,6 +200,7 @@ def demo_files(out=None, shuffle=None):
 def main():
     os.makedirs(OUT, exist_ok=True)
     layout_samples()
+    extra_samples()
     demo_files()
     print("Samples written to", OUT)
 

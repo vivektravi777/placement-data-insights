@@ -1,5 +1,5 @@
 {
-  "_comment": "Settings for src/audit.py. Add a new heading here when an institute uses one the audit does not know. Headings are matched in lower case with extra spaces removed. Institute-specific rulings are not kept here; they are settled per institute in the review sitting (design P16).",
+  "_comment": "Settings for audit/audit.py. Add a new heading here when an institute uses one the audit does not know. Headings are matched in lower case with extra spaces removed. Institute-specific rulings are not kept here; they are settled per institute in the review sitting (design P16).",
   "placement_columns": {
     "branch_or_program": [
       "branch",

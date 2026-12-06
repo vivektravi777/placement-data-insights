@@ -19,7 +19,9 @@ STANDARD = {
 PAY_UNITS = ["lpa", "rupees_per_year", "rupees_per_month"]
 TWO_YEAR = re.compile(r"((?:19|20)\d\d)\s*(?:-|–|—|/|_|to)\s*(\d{4}|\d{2})(?!\d)")
 ONE_YEAR = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
-RANGE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)\s*([a-zA-Z .]*)$")
+# a pay range: "6-8", "6 to 8 LPA", and the ordinary spellings "Rs 6-8 LPA", "6 LPA - 8 LPA"
+RANGE = re.compile(r"^\s*(?:(?:rs\.?|inr|ctc|₹)\s*:?\s*)*(\d+(?:\.\d+)?)\s*(?:(?:lpa|lakhs?|lacs?|l)\s*)?(?:-|–|—|to)\s*"
+                   r"(?:(?:rs\.?|inr|₹)\s*)?(\d+(?:\.\d+)?)\s*([a-zA-Z .]*)$", re.I)
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 
 
@@ -324,6 +326,7 @@ def find_tables(run, table, file, sheet, grid):
     forced = int(forced) - 1 if forced and forced.isdigit() and int(forced) <= len(grid) else None
 
     cands = []      # (row, nrows, labels, K)
+    unsure = []     # two-row pairs that fit, but where nothing shows the lower row is a heading row: asked, never joined
     r = 0
     while r < len(grid):
         row = grid[r]
@@ -342,10 +345,21 @@ def find_tables(run, table, file, sheet, grid):
         adds = bool(known_fields(run, table, under_group) - upper_fields) and (len(lower_fields) >= 2 or merged_here)
         if pair_qualifies(sheet, grid, r) and (adds or len(upper_fields) < 2):
             labels = pair_labels(grid[r], grid[r + 1])
-            if strong(labels) or (merged_here and not strong(grid[r + 1]) and not strong(row) and is_texty(grid[r + 1])
+            # a pair is joined without a question only when the lower row is a heading row by itself (it names
+            # two fields), or this institute's saved layout or a person's answer says so. "Company | Offer" over
+            # "Stream | Pune | NA" fits the shape too, and the lower row may just as well be the first data row
+            pair_sig = header_sig(table, labels)
+            sure = (len(lower_fields) >= 2 or pair_sig in known_sigs
+                    or m.answer(run.inst, short_hash("hdr", table, pair_sig)) == "header")
+            upper_chosen = m.answer(run.inst, short_hash("hdr", table, header_sig(table, row))) == "header"
+            if upper_chosen and not sure:
+                pass            # a person said the upper row alone is the heading row
+            elif strong(labels) or (merged_here and not strong(grid[r + 1]) and not strong(row) and is_texty(grid[r + 1])
                                   and len(known_fields(run, table, labels)) >= len(known_fields(run, table, grid[r + 1]))
                                   and len(known_fields(run, table, labels)) > 0):
                 cands.append((r, 2, labels, len(known_fields(run, table, labels))))
+                if not sure:
+                    unsure.append(cands[-1])
                 r += 2
                 continue
         if is_texty(row):
@@ -357,7 +371,10 @@ def find_tables(run, table, file, sheet, grid):
     if forced is not None and filled(grid[forced]):
         headers.append((forced, 1, [tidy(v) if v is not None else None for v in grid[forced]], 0))
         cands = [c for c in cands if c[0] > forced]
+    asked = forced is None and any(data_below(c) for c in unsure)
     for c in cands:
+        if asked:
+            break               # the heading row is a person's call: no table is read from this sheet yet
         if strong(c[2]) and data_below(c):
             if headers and [norm(x) for x in headers[-1][2]] == [norm(x) for x in c[2]]:
                 continue                      # the same header again: a repeat inside the data
@@ -367,6 +384,8 @@ def find_tables(run, table, file, sheet, grid):
     if not headers:
         # candidates in the first rows; if there are none there, look further down rather than skip the sheet
         top = sorted([c for c in cands if c[0] < scan] or cands, key=lambda c: (-c[3], c[0]))[:3]
+        if asked:               # the unsure pair is always among the rows offered, and comes first
+            top = unsure[:1] + [c for c in top if c is not unsure[0]][:2]
         skip_key = short_hash("skip_sheet", table, sheet_pattern(sheet.name), header_sig(table, top[0][2]) if top else "")
         if m.answer(run.inst, skip_key) == "skip":
             run.note("Sheets", "Sheet skipped", where, "A person said this sheet is not data")
@@ -391,7 +410,9 @@ def find_tables(run, table, file, sheet, grid):
                  raw_value="Which row is the heading row?",
                  rows_affected=len([x for x in grid if filled(x)]),
                  suggestion=row_name(best),
-                 suggestion_reason=("It matches %d known field name(s)" % best[3]) if best[3]
+                 suggestion_reason=("Rows %d and %d fit a two-row heading, but row %d may be the first data row. "
+                                    "Joined, they match %d known field name(s)" % (best[0] + 1, best[0] + 2, best[0] + 2, best[3]))
+                 if asked else ("It matches %d known field name(s)" % best[3]) if best[3]
                  else "No known field name on any row; this is the first row shaped like headings",
                  confidence=conf,
                  samples=" || ".join("%s: %s" % (row_name(c), " | ".join(str(v) for v in c[2] if v is not None)) for c in offer),
@@ -957,7 +978,8 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
 
     def base(r, flag):
         other = " | ".join("%s=%s" % (labels[c], grid[r][c]) for c in unused if grid[r][c] is not None)
-        return {"table": table, "file": file, "sheet": sheet.name, "row": r + 1, "other": other,
+        # "src" names the table the row came from: the sheet, plus "(table 2)" for a second table on it
+        return {"table": table, "file": file, "sheet": sheet.name, "src": where.partition(" / ")[2], "row": r + 1, "other": other,
                 "maybe_footer": flag, "pay_unit": settings["pay_unit"], "pay_range_rule": settings["pay_range_rule"],
                 "year_rule": year_rule, "make_id": make_ids}
 

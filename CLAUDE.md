@@ -35,9 +35,17 @@ companies where alumni work.
 - One placement row = one placed student. Identical rows are kept, never removed.
 - One UUID = one alumnus.
 - The skill never decides on its own. The only exception is a clear founder title.
-- `master/` is the team's shared memory in git: the skill pulls before a run and commits
-  `master/` after a sitting. The run on this assignment's files uses `--master output/master`,
-  so nothing from them reaches the repo.
+- The skill is the only tool: `skills/raw-data-cleanup/` holds its instructions, scripts and
+  master lists, and points at nothing outside itself. Outputs go to an `output` folder next
+  to the input files, never inside the skill.
+- `skills/raw-data-cleanup/master/` is the team's shared memory in git: the skill pulls before
+  a run and commits it after a sitting. The run on this assignment's files is a private run
+  (`--master "<input folder>/output/master"`), so nothing from them reaches the repo.
+- Change control: the skill never changes itself. A problem with the tool goes to the
+  `suggestions` sheet; a change is made only after Vivek's yes to that one item, adds a line
+  to the skill's `CHANGELOG.md`, and the tests are rerun and reported before he pushes.
+- One graduating year in two files or sheets: the tool stops and the person picks keep both,
+  keep one, or merge (a record in both counts once; repeats inside one source are kept).
 - Every pay ends in LPA. 100000 or more is rupees per year (fixed rule, no question); a smaller
   number with no unit is asked.
 - A sheet of student counts: the ops person picks each time, leave out or expand into rows.
@@ -48,7 +56,7 @@ companies where alumni work.
 ## Working rules
 
 - Never modify files in `data/raw/`. Never commit `data/raw/` or `output/`.
-- Claude never runs the tool on `data/raw/`. Tests and demos use `tests/samples/` only.
+- Claude never runs the tool on `data/raw/`. Tests and demos use `samples/` only.
   Vivek does the real runs.
 - No real company, person, or institute values in committed files.
 - Log every prompt verbatim in `docs/prompts.md`; key decisions in `docs/decisions.md`.
@@ -58,13 +66,13 @@ companies where alumni work.
 
 | Folder | Holds |
 |---|---|
-| `data/raw/` | Original files (ignored) |
+| `skills/raw-data-cleanup/` | The skill: `SKILL.md`, `CHANGELOG.md`, `references/`, `scripts/` (the tool), `master/` (18 lists) |
+| `.claude/` | Pointer that makes `/raw-data-cleanup` available here; `settings.json` asks before edits to the skill |
+| `tests/` | Tests (run against the skill's scripts) and the sample builder |
+| `samples/` | Made-up input files; `samples/demo_output/` is ignored |
 | `docs/` | Design, output structure, prompt log, decisions |
-| `master/` | General lists plus every decision from a review sitting |
-| `schema/` | Settings for the audit script |
-| `src/` | The tool (`pipeline.py`, `decide.py`, ...) and `audit.py` |
-| `skill/` | Ops skill `raw-data-cleanup` |
-| `tests/` | Tests and made-up sample files |
+| `audit/` | Part 1 audit script and its settings |
 | `case-study/` | Masked issue list from this assignment's data |
 | `dashboard/` | Insights dashboard (later part) |
-| `output/` | Generated files with real values (ignored) |
+| `data/raw/` | Original files and their run outputs (ignored) |
+| `output/` | Older generated files with real values (ignored) |

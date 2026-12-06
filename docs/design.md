@@ -195,15 +195,15 @@ codes are flagged, never guessed.
 
 | # | Step | Result |
 |---|---|---|
-| 1 | Restructure the repo | `master/` with general lists, including `column_aliases.csv` and `layouts.csv`; institute rulings removed from `schema/audit_config.json`; evidence moved to `case-study/` |
-| 2 | File readers and Excel writer | `src/xlsx_io.py` (read and write .xlsx, typed cells, merged cells), `src/read_file.py` (file type check, csv delimiter and encoding, every sheet as a grid, `.xls` through `xlrd`) |
-| 3 | Made-up sample files | `tests/samples/`: the layout cases of section 16.10, plus the cleaning cases |
-| 4 | Master access and IDs | `src/master.py`: lookup, save a decision, create IDs |
-| 5 | Layout stage | `src/layout.py`: find tables and header, map columns, reshape, check required fields, layout profiles |
-| 6 | Pass 1 | `src/pipeline.py pass1` -> ops log workbook, with `column_mapping` |
-| 7 | Decision recorder | `src/decide.py`: writes one decision to `master/`; the skill never edits CSVs by hand |
-| 8 | Pass 2 | `src/pipeline.py pass2` -> upload workbook; stops if anything is pending |
-| 9 | The skill | `skill/SKILL.md`: intake, pass 1, sitting (layout items first), pass 2 |
+| 1 | Restructure the repo | `master/` with general lists, including `column_aliases.csv` and `layouts.csv`; institute rulings removed from `audit/audit_config.json`; evidence moved to `case-study/` |
+| 2 | File readers and Excel writer | `skills/raw-data-cleanup/scripts/xlsx_io.py` (read and write .xlsx, typed cells, merged cells), `skills/raw-data-cleanup/scripts/read_file.py` (file type check, csv delimiter and encoding, every sheet as a grid, `.xls` through `xlrd`) |
+| 3 | Made-up sample files | `samples/`: the layout cases of section 16.10, plus the cleaning cases |
+| 4 | Master access and IDs | `skills/raw-data-cleanup/scripts/master.py`: lookup, save a decision, create IDs |
+| 5 | Layout stage | `skills/raw-data-cleanup/scripts/layout.py`: find tables and header, map columns, reshape, check required fields, layout profiles |
+| 6 | Pass 1 | `skills/raw-data-cleanup/scripts/pipeline.py pass1` -> ops log workbook, with `column_mapping` |
+| 7 | Decision recorder | `skills/raw-data-cleanup/scripts/decide.py`: writes one decision to `master/`; the skill never edits CSVs by hand |
+| 8 | Pass 2 | `skills/raw-data-cleanup/scripts/pipeline.py pass2` -> upload workbook; stops if anything is pending |
+| 9 | The skill | `skills/raw-data-cleanup/SKILL.md`: intake, pass 1, sitting (layout items first), pass 2 |
 | 10 | Tests on the samples | Layout cases of 16.10; rows balance; IDs identical on a second run and after shuffling rows; pass 2 stops while items are pending; `(I)` not read as internship |
 | 11 | Independent check and run note | A fresh agent verifies; README says how to run the skill |
 
@@ -404,7 +404,7 @@ refused sheet: only after the person acknowledges the missing sheet in the sitti
 | `added_by`, `added_on` | `seed` / a name | Who and when |
 
 Starts with general headings only. Nothing copied from the real files or from
-`schema/audit_config.json`.
+`audit/audit_config.json`.
 
 `master/layouts.csv`: one row per confirmed layout
 
@@ -525,3 +525,85 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 52 | A cell's own words against the column | `600000 per annum` in a column of monthly rupees is rupees per year. `Rs 150` or `45,000/-` under an LPA column is held: the cell says rupees | The column's unit was being applied over what the cell says |
 | 53 | Heading-row answers | The whole answer must be `row 4`, `rows 1-2` or `skip`. A sentence such as "skip row 1, the heading is row 2" is refused, never half-read | That sentence was saved as skip, and the whole sheet was dropped |
 | 54 | Known limit: typed pay | A pay typed by a person for a held row skips the 200 and 0.5 LPA limits, so `pay=99999` is saved as 99999 LPA | Follows row 28. Vivek's call whether typed pay should keep the limits |
+
+## 19. Ready for the first real-data test (P38, P39)
+
+Paths in the sections above were updated: the tool is `skills/raw-data-cleanup/scripts/`, and
+`master/` means `skills/raw-data-cleanup/master/`.
+
+### 19.1 One folder
+
+| In the skill folder | Purpose |
+|---|---|
+| `SKILL.md`, `references/answers.md` | What the AI follows; answer formats |
+| `scripts/` | The tool. Paths come from the script's own location, nothing outside the folder |
+| `master/` | 18 lists |
+| `CHANGELOG.md`, `requirements.txt` | Version and approved changes; `xlrd` |
+
+Outputs: `<folder of the first input file>/output/<run_id>/`. A private run keeps its own
+copy of the lists at `<that output folder>/master/`.
+
+### 19.2 One year in two sources
+
+| Step | What happens |
+|---|---|
+| Detect | After the layout answers, placement rows are grouped by graduating year and source (file > sheet). Two or more sources for a year raise one `year_overlap` item |
+| Hold | Every row of that year waits. Pass 2 cannot run |
+| `keep_both` | All rows count |
+| `keep_one: <source>` | Rows of the other sources are left out |
+| `merge` | A clean record (degree, branch, company, pay) is kept as many times as the source that has it most |
+| Trace | Left-out rows are in `held_rows` with reason `overlap_left_out`, and on their own line in the counts |
+
+Limits: inside one run only (not against an earlier upload); placements only; one workbook
+with a sheet per branch for the same year is asked once per year.
+
+### 19.3 Pay and heading rules changed after check 7
+
+| Cell | Before | Now |
+|---|---|---|
+| `1 year`, `6 month`, `1-2 year` | 1, 6, 2 LPA | Held |
+| `6 -`, `6 - LPA` | 6 LPA | Held |
+| `12-2023` with a range rule | 12 | Held ("looks like a date") |
+| `6a`, `6 p` | 6 | Held |
+| `6.50,000` | Held only by the lower limit | Held by shape |
+| `Rs 6.5 per annum` | Held only by the lower limit | Held ("too small to be a salary") |
+| numeric NaN | Crash | Held |
+| `CTC 6.5 LPA`, `Rs 6-8 LPA`, `6 LPA - 8 LPA` | Held | Read (ranges by the person's range rule) |
+| Heading "Company (merged) / Offer" over a text-only row | Joined as rows 1-2 | Asked: `rows 1-2` or `row 1` |
+
+### 19.4 Nothing lost
+
+`row_balance`, one line per file and sheet:
+`records = rows out + waiting + held + out of scope + kept out + left out + merged`.
+A refused file or sheet is a line with `NOT READ` and the reason.
+
+### 19.5 Change control
+
+| Layer | Rule |
+|---|---|
+| `SKILL.md` | During a run never edit `SKILL.md`, `scripts/`, or the 8 fixed rule files |
+| `pipeline.py suggest` | Writes the problem to `suggestions.json` and the `suggestions` sheet |
+| End of run | "Apply this change?" one item at a time; edit only on yes; `CHANGELOG.md` line; tests rerun and reported |
+| `.claude/settings.json` | Claude Code asks before an edit to those files |
+
+Limits: the settings file covers the edit tools, not a shell command, and exists only in
+this repo. A test hashes the skill folder before and after a full run.
+
+### 19.6 After the eighth independent check (P40)
+
+| Defect | Rule now |
+|---|---|
+| Overlap answer reused for other contents | The answer key includes each file's fingerprint |
+| Held-row decision reused in another sheet | Held ID = institute, table, file, sheet (and table number), raw values, occurrence |
+| Typed pay outside the LPA range | Not saved; the row stays held and asks again. `pay_confirmed=yes` takes a rare pay |
+| Two tables on one sheet, one year | Two sources: the overlap question is raised; one balance line per table |
+| Sheets with no balance line | Skipped sheets, a duplicate file and waiting sheets each get a line (`NOT READ` or `WAITING`); the total is `SEE LINES` unless all lines are `OK` |
+| Stale upload after an undo | Pass 1 removes any upload workbook |
+| Output guard and letter case | Paths are compared without case |
+
+Not changed (his choice): pay spellings such as `6 per annum` or `1.2 cr` under a heading
+with no unit stay held.
+
+Open suspicions from the check, not acted on: `23-24` in a pay column reads as a 23 to 24
+LPA range; `600000 per month` reads as 72 LPA; `12-2023` raises a range question before it
+is held.

@@ -10,7 +10,7 @@ Build the placement clean-up tool as a skill (two passes, review sitting, two wo
 
 ## 2. His rulings this thread, in his own words
 
-Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P34.
+Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P41.
 
 - "I own the requirements and decisions; you figure out how to do it. Work one part at a time and check with me before moving on."
 - "Anything you're unsure about, ask me. Don't assume." / "Ask me before you decide it."
@@ -39,17 +39,18 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P3
 - Counts sheet (P34): "Ops person picks each time" (leave out, or expand into rows).
 - Popup clicks (P32-P33): remove all six seed headings; "&" vs "and" is asked; skill renamed `raw-data-cleanup`.
 - MVP (P29): one repo for ops and builders; ops use only the skill.
+- P38: "The skill is the only tool: anyone who installs just the skill folder can give it any institute's raw placement or alumni files ... Keep it simple: one folder, no builder/user split." "Change control: the skill never changes itself without my approval." "my test is running the skill on my real raw files myself, inside this repo." Popups: pointer stub; allow appends to the four fixed files; merge = union without repeats; keep demo workbooks.
 
 ## 3. Done
 
-- [x] Part 1 audit: `src/audit.py` (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `output/issues_full.md`.
+- [x] Part 1 audit: `audit/audit.py` (read-only, standard Python), 38 issues. Public masked list `docs/issue_list.md`; private `output/issues_full.md`.
 - [x] Repo created and Part 1 pushed (2 commits).
 - [x] Assignment brief read (`Downloads\APM_Assignment_Task_Placement_Insights.pdf`).
 - [x] Design version 2: `docs/design.md`. All nine doubts ruled (section 15).
 - [x] Column-level structure: `docs/output_structure.md` (made-up examples).
 - [x] Prompt log to P21; decisions log `docs/decisions.md` (D01-D13, Part 1 only).
 - [x] P23/P24: layout stage designed and ruled (`docs/design.md` sections 16, 17).
-- [x] P25: go given. Build steps 1-11 done: `master/` general lists, `src/` tool, `skill/SKILL.md` (`row-data-cleanup`, P26), `tests/` (made-up samples), README. Founder rule changed (CEO alone is not a founder).
+- [x] P25: go given. Build steps 1-11 done: `master/` general lists, `skills/raw-data-cleanup/scripts/` tool, `skills/raw-data-cleanup/SKILL.md` (`row-data-cleanup`, P26), `tests/` (made-up samples), README. Founder rule changed (CEO alone is not a founder).
 - [x] End-to-end demo on made-up samples: `output/demo/` (ignored). Never run on `data/raw/`.
 - [x] Decisions D14-D29 written. Build details beyond the rulings: `docs/design.md` section 18 (29 rows).
 - [x] Three independent checks by fresh agents (14, 12 and 8 defects). All but the limits in design section 18 rows 28, 29, 34, 35 are fixed, with tests (66 tests pass). `decide.py undo` added.
@@ -59,16 +60,13 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P3
 
 ## 4. Next (in order)
 
-- [ ] Check 7 (fresh agent) is back. NOT fixed, waiting for his say (P36):
-  1. Pay, wrong number reaches the output (`src/clean.py` `PAY_SHAPE`, unit words): `1 year` reads as 1 LPA, `1-2 year` with a range rule as 2; `6 -` and `6 - LPA` as 6; `12-2023` with rule `lower` as 12; `6a`, `6 p` as 6.
-  2. Pay, held only because of the 0.5 LPA floor: `Rs 6.5 per annum` under an LPA column, `6 month`, `10 a.m.`, `6.50,000`.
-  3. Pay: a numeric cell holding NaN crashes (`ValueError`, `src/clean.py` near the final `int(lpa)`).
-  4. Pay, ordinary spellings held (over-cautious, not wrong): `CTC 6.5 LPA`, `Rs 6-8 LPA`, `6 LPA - 8 LPA`.
-  5. Heading join (`src/layout.py` `find_tables`): "Company" merged over 2 columns + "Offer", then a text-only row `Stream | Pune | NA`, is still joined silently as heading rows 1-2.
-  6. Heading-row answers: hold (91 strings tried).
-- [ ] Vivek does the first real run himself: `/raw-data-cleanup`, as a run that must not be shared (`--master output/master`). Pass 1 first. Do not trust the upload until check 7 is settled.
+- [x] Check 7 issues 1-5 fixed, 6 covered by a regression test (P38, D51-D53). Tests in class `Check7`.
+- [x] P38: skill made self-contained at `skills/raw-data-cleanup/`; overlap rule; `row_balance`, `before_after`, `suggestions`; change control. Then 120 after check 8. NOT committed.
+- [ ] Vivek does the first real run himself: `/raw-data-cleanup`, as a private run (lists copied to `data/raw/output/master`). Outputs appear in `data/raw/output/<run_id>/`.
+- [x] Check 8 (fresh agent) on the P38 changes: 9 defects. 1-7 and 9 fixed with tests (P40, D56-D61), skill version 1.0.1, 120 tests pass. Defect 8 left on his choice (D62). No fresh check has been run on these last fixes.
+- [ ] Three suspicions from check 8, not acted on: `23-24` in a pay column reads as a range; `600000 per month` reads as 72 LPA; `12-2023` raises a range question before it is held.
 - [ ] Fixes after the real run: only for issues he finds in the output, and only on his say. Nothing silent.
-- [ ] His call: should a typed pay keep the 200 / 0.5 LPA limits? Today `pay=99999` is saved as 99999 LPA (design 18 row 54).
+- [x] Typed pay keeps the LPA limits (P40, D58): "because the heading is lpa it' should need to match in lpa".
 - [ ] Claude's own details he can overturn: 200 LPA ceiling, 0.5 LPA floor (D44), monthly unit wins over the 100000 rule, exact footer word always held (D45), tool stops on one institute ID with two names.
 - [ ] Vivek reviews the demo workbooks (`output/demo/`) and design section 18.
 - [x] P37: everything up to check 7's report is committed and pushed (his call). Later work: commit only when he asks.
@@ -78,19 +76,19 @@ Read these before anything else. Full verbatim prompts: `docs/prompts.md` P01-P3
 
 | File | State |
 |---|---|
-| Tool (`src/`), `tests/`, `master/` general lists, `skill/`, `.claude/skills/raw-data-cleanup/`, docs, `case-study/`, this handoff | Committed and pushed in the P37 commit |
+| Everything up to P37 | Committed and pushed |
+| P38 work: `skills/raw-data-cleanup/` (moved from `src/`, `master/`, old skill folder), `audit/`, `samples/`, `tests/`, `.claude/`, README, CLAUDE.md, docs, this handoff | On disk, NOT committed |
 | `data/raw/*` (2 raw files), `output/*` (demo run, his real runs, `output/master`) | Git-ignored, local only |
 
 ## 6. Open questions for him
 
-- Should a typed pay keep the pay limits (section 4)?
 - For Univariety (not him): do they have their own institute IDs? What do `(P)` and `(I+PPO)` mean officially?
 
 ## 7. Do NOT assume
 
 - Do NOT run the pipeline on `data/raw/*`. Tests use made-up files only. He does the first real run.
 - Do NOT seed `master/` from the real data. `B.Tech EE = Electrical Engineering` was his ruling in P06 but must NOT be pre-filled; it has to come up in his first run.
-- `schema/audit_config.json` and `CLAUDE.md` were cleaned of institute-specific rulings in build step 1.
+- `audit/audit_config.json` and `CLAUDE.md` were cleaned of institute-specific rulings in build step 1.
 - `xlrd` is installed on this machine (P24 ruling). There is no Excel here, so the workbooks were checked with a second reader (openpyxl), not opened in Excel.
 - `output/output_structure.md` is superseded (old single-workbook design, real sample rows). Use `docs/output_structure.md`.
 - The audit's founder count (199) is wrong: it matched "owner" anywhere. Known and logged; do not reuse it.

@@ -625,3 +625,75 @@ Commit and push today's work now? -> Commit and push (Recommended)
 ```
 
 **Result:** The tool, tests, general master lists, skill, docs and handoff committed and pushed. `data/raw/` and `output/` stay out.
+
+## P38 - 2026-12-06 - Make the tool ready for the first real-data test
+
+```text
+Goal: make the tool ready for my first real-data test. The skill is the only tool: anyone who installs just the skill folder can give it any institute's raw placement or alumni files (xlsx, xls, csv, any layout, split across files) and get the upload-ready workbook. Keep it simple: one folder, no builder/user split. Show me the plan and wait for my go before changing files.
+
+1. Fix the 6 open issues from the independent check: pay text like "1 year" or "6 -" must not become a number (send to review), a pay cell with no number must not crash (send to review), and the two-row heading case must ask instead of joining. Add a test for each.
+
+2. Overlap rule: if two input files or sheets cover the same institute and graduating year, stop before merging and put it in the review sitting (keep both, keep one, or merge). Add a test with two different files for the same year.
+
+3. Make the skill self-contained at skills/raw-data-cleanup/:
+   - SKILL.md
+   - scripts/ with all the code it needs (move from src/)
+   - master/ with all 18 master files (general lists only, nothing from the real Task_A files); the review sitting keeps saving decisions here
+   - requirements.txt
+   - nothing that points outside this folder
+   - outputs (both workbooks) go to an output folder next to the input files, never inside the skill
+
+4. Repo root keeps only what reviewers need: README, docs/, tests/, samples/ (made-up files), the audit and prompts. Remove src/ and the root master/ once moved, so there's one copy of each. Tests run against the skill's scripts.
+
+5. Change control: the skill never changes itself without my approval.
+   - SKILL.md rule: during a run, never edit SKILL.md, scripts/, or the fixed rule files (placeholders, seniority_rules, salary_bands, settings, sectors, role_families, offer_tags, founder_titles). Review-sitting decisions may still be saved to the learned master files, because I make those decisions.
+   - When a run finds a script bug, wrong rule or missing case, write it to a suggestions sheet in the ops workbook (what went wrong, example row, exact proposed change, risk), tell me at the end, and ask "Apply this change?" one item at a time. Edit only after my yes.
+   - .claude/settings.json with "ask" permissions for any Edit or Write to the skill's SKILL.md, scripts/ and fixed rule files.
+   - CHANGELOG.md inside the skill with a version number; every approved change adds a line (date, what, why, which run found it). Rerun tests after each approved change and tell me the result before I push.
+
+6. Real-test readiness: the run summary must show rows in, rows out, held, out of scope and refused per file and sheet, so I can check nothing was lost; and the ops workbook must make before/after easy to show (a few raw rows next to their clean rows).
+
+7. README "Use the skill" section: how I run /raw-data-cleanup from the repo, where outputs appear.
+
+8. Run all tests and stop. Don't run anything on the real Task_A files or do a separate sample run; my test is running the skill on my real raw files myself, inside this repo.
+
+9. Use this skill for /skill-creator:skill-creator  for review and update the /raw-data-cleanup  
+
+Report: final folder tree, test results, the sample run's two workbooks, and a one-line "ready for real test: yes/no" with the reason.
+
+If you have nay doubts ask me
+
+How should /raw-data-cleanup find the skill once it lives at skills/raw-data-cleanup/? -> Pointer stub (Recommended)
+founder_titles, offer_tags, sectors and role_families are on your fixed list, but decide.py appends your sitting decisions to them. What should happen? -> Allow appends (Recommended)
+When two files cover the same institute and graduating year, what should the 'merge' choice do? -> Union, no repeats (Recommended)
+Item 8 says no sample run, but the Report asks for the sample run's two workbooks. Which do you want? -> Keep demo workbooks
+```
+
+**Result:** Plan written, with four popup rulings (D46-D49).
+
+## P39 - 2026-12-06 - Review the plan again
+
+```text
+Review all the plans once again and let me know if it is good to go.
+```
+
+**Result:** Plan re-checked against the code. Five corrections (the overlap question comes at the end of the layout round, not first; the exact merge rule; the range pattern is shared with the range question; the two-row rule narrowed so a clear two-row heading still joins; settings.json written last). Plan approved. Built: D46-D55, design section 19. 113 tests pass.
+
+## P40 - 2026-12-06 - Fresh-agent check, then fixes
+
+```text
+The build is done and all 113 tests pass, but nothing is committed. What should happen before your real-data test? -> Fresh-agent check first (Recommended)
+
+The fresh-agent check found 9 defects in the clean-up skill. Which should I fix before your real-data test? -> Fix 1,2,4,5,6,7,9 (Recommended)
+Defect 3: when a person types a pay for a held row (for example pay=45000), should the 200 LPA and 0.5 LPA limits still apply? -> The pay is under the lpa range need to validate with the users then it might ask to the user.. because the heading is lpa it' should need to match in lpa
+```
+
+**Result:** Check 8 (fresh agent, made-up files only): 9 defects reproduced. Fixed 1, 2, 3, 4, 5, 6, 7, 9 (D56-D61), each with a test in class `Check8`; skill version 1.0.1. Defect 8 (ordinary pay spellings held under a heading with no unit) left as it is, on his choice (D62). 120 tests pass.
+
+## P41 - 2026-12-06 - Commit before the real test
+
+```text
+The tool build is done: 120 tests pass, nothing committed, the 7 check-8 fixes have no fresh-agent check of their own. What should happen next? -> Commit, then real test (Recommended)
+```
+
+**Result:** Committed the build (skill folder, tests, samples, docs). Nothing from `data/raw/` or `output/`. The real test is his, as a private run.

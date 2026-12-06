@@ -2,11 +2,11 @@
 
 The skill never edits the master CSV files by hand; it calls this.
 
-  python src/decide.py institute --name "Name"            find an institute
-  python src/decide.py institute --name "Name" --create   add it and get its ID
-  python src/decide.py item --run RUN --id Q-XXXXXX --decision approved --by "Name"
-  python src/decide.py item --run RUN --id Q-1,Q-2 --decision changed --value "IT Services" --by "Name"
-  python src/decide.py held --run RUN --id H-XXXXXX --decision changed --value "company=Acme" --by "Name"
+  python scripts/decide.py institute --name "Name"            find an institute
+  python scripts/decide.py institute --name "Name" --create   add it and get its ID
+  python scripts/decide.py item --run RUN --id Q-XXXXXX --decision approved --by "Name"
+  python scripts/decide.py item --run RUN --id Q-1,Q-2 --decision changed --value "IT Services" --by "Name"
+  python scripts/decide.py held --run RUN --id H-XXXXXX --decision changed --value "company=Acme" --by "Name"
 
 Decisions: approved (take the suggestion), changed (use --value), rejected, left_blank.
 """
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from layout import STANDARD, PAY_UNITS, one_year           # noqa: E402
 from master import Master, norm, tidy, today, PROGRAM_GROUPS, DEGREE_LEVELS   # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class DecisionError(Exception):
@@ -109,6 +109,8 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
             value = _pick(value, ["yes", "no"], "Answer")
         elif field == "header_row":
             value = "first" if value == item["suggestion"] else _pick(value, ["first", "second"], "Answer")
+        elif field == "year_overlap":
+            value = _pick(value, st["choices"], "Answer")
         elif field == "csv_delimiter":
             value = _pick(value, ["comma", "semicolon", "tab"], "Delimiter")
         m.save_answer(inst, st["key"], st.get("question", field), value, by)
@@ -239,7 +241,9 @@ def apply_held(m, inst, held, decision, value, by):
                     raise DecisionError("'%s' names no field; write for example company=Acme" % kv.strip())
                 if k and not kv.partition("=")[2].strip():
                     raise DecisionError("'%s=' has no value" % k)
-                if k and k not in ("year", "program", "branch", "company", "pay", "record_id", "batch", "designation"):
+                # pay_confirmed=yes: the person confirms a typed pay that is outside the usual LPA range
+                if k and k not in ("year", "program", "branch", "company", "pay", "pay_confirmed", "record_id", "batch",
+                                   "designation"):
                     raise DecisionError("Unknown field '%s'" % k)
     m.upsert("held_decisions", {"institute_id": inst, "held_id": held["held_id"]},
              {"institute_id": inst, "held_id": held["held_id"], "decision": decision, "value": value or "",
@@ -354,7 +358,7 @@ def main(argv=None):
     pi.add_argument("--name", required=True)
     pi.add_argument("--id", help="Univariety's own institute ID, if there is one")
     pi.add_argument("--create", action="store_true")
-    pi.add_argument("--master", default=os.path.join(ROOT, "master"))
+    pi.add_argument("--master", default=os.path.join(SKILL_DIR, "master"))
     for name in ("item", "held"):
         p = sub.add_parser(name)
         p.add_argument("--run", required=True)

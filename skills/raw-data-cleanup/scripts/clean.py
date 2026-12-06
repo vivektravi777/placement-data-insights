@@ -10,12 +10,17 @@ from layout import RANGE, pay_unit_from_text, two_year, one_year, is_number
 from master import norm, tidy
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
-# a pay cell is read only when it is: [rupee word] number [to number] [unit words]. Anything else is held
+# a pay cell is read only when it is: [rupee word or CTC] number [to number] [unit words]. Anything else is held.
+# "year" and "month" are unit words only after "per" or "a" ("6 per annum", "45000 a month"): alone they are
+# a length of time ("1 year", "6 month"). "p", "a" and "m" count only as the pairs "p a" and "p m".
 RUPEE_WORDS = ("rs", "inr", "rupees", "rupee")
 LAKH_WORDS = ("lpa", "lakh", "lakhs", "lac", "lacs", "l")
-PAY_SHAPE = re.compile(r"^(?:(?:rs|inr|rupees|rupee) )*numx(?: (?:to )?numx)?"
-                       r"(?: (?:lpa|lakh|lakhs|lac|lacs|l|rs|inr|rupees|rupee|per|annum|year|annual|annually|yearly|"
-                       r"month|monthly|pa|pm|p|a|m|ctc|only))*$")
+_LAKH = r"(?:lpa|lakh|lakhs|lac|lacs|l)"
+_RUPEE = r"(?:rs|inr|rupees|rupee)"
+PAY_SHAPE = re.compile(r"^(?:(?:%s|ctc) )*numx(?: %s)?(?: (?:to )?(?:%s )?numx)?"
+                       r"(?: (?:%s|%s|per annum|per year|per month|a year|a month|annum|annual|annually|yearly|"
+                       r"monthly|pa|pm|p a|p m|ctc|only))*$" % (_RUPEE, _LAKH, _RUPEE, _LAKH, _RUPEE))
+SMALL_RUPEES = 1000     # "Rs 6.5 per annum": a rupee amount this small is not a salary; the unit is likely lakh
 SPLIT_TITLE = re.compile(r"\s*(?:,|/|\||&|\+|;|\band\b| - | – )\s*")
 
 
@@ -35,11 +40,16 @@ def parse_pay(value, unit, range_rule, rupees_from=100000, lpa_max=200, lpa_min=
     low = None              # the lower end of a range: the size rule looks at this, never at a worked-out middle
     if is_number(value):
         n = float(value)
+        if n != n or n in (float("inf"), float("-inf")):        # an empty numeric cell some readers give as NaN
+            return None, "", "Pay is not a number: '%s'" % value
     else:
         text = tidy(value)
         # commas are removed only where they group digits and the last group has three (6,50,000 or 650,000);
-        # "5,6" and "5,60" are not one number
-        body = re.sub(r"(?<![\d,])\d{1,3}(?:,\d{2,3})*,\d{3}(?![\d,])", lambda x: x.group(0).replace(",", ""), text)
+        # "5,6" and "5,60" are not one number, and neither is "6.50,000" (a decimal point before the group)
+        body = re.sub(r"(?<![\d,])(?<!\d\.)\d{1,3}(?:,\d{2,3})*,\d{3}(?![\d,])", lambda x: x.group(0).replace(",", ""), text)
+        # "45000/m", "45000 / month", "6/annum": the slash means "per"
+        body = re.sub(r"/\s*(month|m|annum|year)\b", lambda x: " pm " if x.group(1).lower() in ("m", "month") else " pa ",
+                      body, flags=re.I)
         m = RANGE.match(body)
         # a sign or mark that changes the meaning (about, more than, percent, a bracket, a minus, another
         # currency) is never dropped: outside a range only letters, digits, spaces and . / : - Rs-sign may remain
@@ -52,9 +62,12 @@ def parse_pay(value, unit, range_rule, rupees_from=100000, lpa_max=200, lpa_min=
         monthly = any(w in ("month", "monthly", "pm", "m") for w in words) or " p m" in joined
         yearly = any(w in ("annum", "year", "annual", "annually", "yearly", "pa") for w in words) or " p a" in joined
         dot_first = re.search(r"(?<!\w)\.\d", body)             # ".5" must not become 5 ("Rs.5" is fine)
+        # a dash outside a range ("6 -", "6 - LPA", "-5") may be half a range or a minus sign: never dropped
         if ("," in body or not PAY_SHAPE.match(joined) or dot_first or (lakh and monthly)
-                or (not m and (marks or re.search(r"(?:^|[^\w.])-\s*\d", body)))):
+                or (not m and (marks or re.search(r"(?<!/)-", body)))):
             return None, "", "Pay cannot be read as one number: '%s'" % text
+        if m and float(m.group(2)) == int(float(m.group(2))) and 1900 <= float(m.group(2)) <= 2100 and float(m.group(1)) < 100:
+            return None, "", "Pay '%s' looks like a date or a year, not a pay range" % text
         cell_unit = "lpa" if lakh else "rupees_per_month" if monthly else "rupees_per_year" if rupee and yearly else None
         if m and float(m.group(1)) < float(m.group(2)):
             lo, hi = float(m.group(1)), float(m.group(2))
@@ -72,6 +85,9 @@ def parse_pay(value, unit, range_rule, rupees_from=100000, lpa_max=200, lpa_min=
             if len(nums) != 1:
                 return None, "", "Pay cannot be read as one number: '%s'" % text
             n = float(nums[0])
+    if cell_unit in ("rupees_per_year", "rupees_per_month") and n < SMALL_RUPEES:
+        return None, "", ("Pay '%s' is written in rupees, but %g rupees is too small to be a salary. The unit may be "
+                          "lakh: a person gives the pay" % (value, n))
     u = cell_unit or unit
     if yearly and u == "rupees_per_month":
         u = "rupees_per_year"       # "600000 per annum" in a column of monthly rupees is still per year

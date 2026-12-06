@@ -11,3 +11,6 @@ __pycache__/
 .env
 Thumbs.db
 .DS_Store
+
+# Demo workbooks rebuilt by the tests from made-up samples
+samples/demo_output/

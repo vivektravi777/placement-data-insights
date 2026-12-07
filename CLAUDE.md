@@ -72,7 +72,7 @@ companies where alumni work.
 
 | Folder | Holds |
 |---|---|
-| `skills/raw-data-cleanup/` | The skill: `SKILL.md`, `CHANGELOG.md`, `references/`, `scripts/` (the tool), `master/` (20 lists) |
+| `skills/raw-data-cleanup/` | The skill: `SKILL.md`, `CHANGELOG.md`, `references/`, `scripts/` (the tool), `master/` (21 lists) |
 | `skills/raw-data-cleanup-workspace/` | Skill-creator snapshots, compares and eval runs per fix step (ignored) |
 | `.handoffs/` | One handoff file per task between threads |
 | `.claude/` | Pointer that makes `/raw-data-cleanup` available here; `settings.json` asks before edits to the skill |

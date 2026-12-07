@@ -100,7 +100,12 @@ How a company gets its ID:
 |---|---|
 | Spelling already in `company_aliases.csv` (ignoring case and spaces only; punctuation counts) | Existing ID reused, silently |
 | Close to a known company ("Northwind Systems Ltd" vs "Northwind Systems Limited", "Quill&Feather" vs "QuillFeather") | `review_queue`. No new ID |
+| One name is the other's initials ("QRS" vs "Quantum Ridge Systems", spaced "Q R S" too), or one core starts or ends with the other, 3 letters or more (an older name inside a merged one) (F04, 3.5.0) | `review_queue` (`company`). No new ID |
 | Never seen, nothing close | New ID, saved to the master |
+| Two companies already in master, one found by the F04 checks against the other, or proposed by the AI (`pipeline.py pairs`) | `review_queue` (`company_pair`). A person merges them (every spelling points to the kept one; final name = the full name; a renamed or merged firm rolls up to its current name) or says different, saved in `master/company_pairs.csv` and never asked again. Undo splits a merge |
+
+Every raw spelling a run combined into another name is listed in the ops log sheet
+`company_combining`: raw spelling, final company, rows, why, decided by (F04, D88).
 
 Limits of `placement_id`, stated plainly:
 
@@ -155,6 +160,7 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/institutes.csv` | Empty | Yes |
 | `master/companies.csv` | Empty | Yes |
 | `master/company_aliases.csv` | Empty | Yes |
+| `master/company_pairs.csv` (3.5.0) | Empty | Yes: same / different answers about two companies |
 | `master/sectors.csv` | A general sector list | Rarely |
 | `master/degrees.csv` | Common degree codes and spellings | Yes |
 | `master/branches.csv` (has `institute_id` column) | Common full branch names | Yes; short codes per institute |
@@ -184,7 +190,8 @@ Added after the first real run (P46 to P54): `companies.csv` carries `verified`,
 levels people gave plain titles); `role_families.csv` has Founder; `founder_titles.csv` adds
 Proprietor and Entrepreneur and excludes Process and Solution Owner; `offer_tags.csv` has
 `offer_type` labels and the blank-tag default; new `column_words.csv` (heading words that name
-one field) and `place_words.csv` (places, so `Acme|India` is one company). 20 lists.
+one field) and `place_words.csv` (places, so `Acme|India` is one company). 20 lists; 21 since 3.5.0
+(`company_pairs.csv`).
 
 Branch lookup: the institute's own row first, then the global row. Ambiguous or unknown
 codes are flagged, never guessed.
@@ -559,7 +566,7 @@ Paths in the sections above were updated: the tool is `skills/raw-data-cleanup/s
 |---|---|
 | `SKILL.md`, `references/answers.md` | What the AI follows; answer formats |
 | `scripts/` | The tool. Paths come from the script's own location, nothing outside the folder |
-| `master/` | 18 lists (20 since 3.3.0: `column_words`, `place_words`) |
+| `master/` | 18 lists (20 since 3.3.0: `column_words`, `place_words`; 21 since 3.5.0: `company_pairs`) |
 | `CHANGELOG.md`, `requirements.txt` | Version and approved changes; `xlrd` |
 
 Outputs: `<folder of the first input file>/output/<run_id>/`. A private run keeps its own

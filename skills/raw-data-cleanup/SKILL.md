@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.4.0 (history in `CHANGELOG.md`).
+Version 3.5.0 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -14,8 +14,8 @@ them, show the person what needs a decision, and record what they decide.
 
 | Path | Holds |
 |---|---|
-| `scripts/` | The tool. `pipeline.py` (pass 1, pass 2, show, propose, suggest) and `decide.py` (records decisions) |
-| `master/` | 20 CSV lists: fixed rules, plus everything past sittings have taught the tool |
+| `scripts/` | The tool. `pipeline.py` (pass 1, pass 2, show, propose, pairs, suggest) and `decide.py` (records decisions) |
+| `master/` | 21 CSV lists: fixed rules, plus everything past sittings have taught the tool |
 | `references/answers.md` | The exact answer format for every kind of question and held row |
 | `requirements.txt` | `xlrd`, needed only for old `.xls` files |
 
@@ -160,7 +160,7 @@ questions: a sheet with an open layout question is not cleaned yet.
 |---|---|---|
 | 1. Layout | `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`, `year_overlap` | One at a time |
 | 2. Held rows | every `held:` line | One at a time |
-| 3. Identity | `offer_tag`, `one_company`, `company`, `degree`, `branch`, `missing_degree`, `missing_branch` | One at a time |
+| 3. Identity | `offer_tag`, `one_company`, `company`, `company_pair`, `degree`, `branch`, `missing_degree`, `missing_branch` | One at a time |
 | 4. Sector and role | `sector`, `role` | In groups of about 15: the person approves the group or names the exceptions |
 | 5. Seniority | `seniority` (titles no level word places) | In groups, like round 4 |
 | 6. AI answers to confirm | the `ROUND 6` list | In groups. They do not stop pass 2; a person approves or changes each |
@@ -182,6 +182,25 @@ python "<skill>/scripts/pipeline.py" propose --run "<run folder>" --file "<csv>"
 
 The items stay pending with your suggestion (`suggested_by ai`). A suggestion the files
 already give is kept; the tool refuses to overwrite it. Keep the CSV out of the skill folder.
+
+**Also before round 3, look for one company under two names.** The tool already asks when one
+name is the initials of the other (`QRS` and `Quantum Ridge Systems`, spaced `Q R S` too) or
+when one name starts or ends with the other (an older name inside the merged one). It cannot
+know a rename to a new word, a merger, or a brand against its legal name. Read the companies
+this run uses (the `company_summary` names, or `company_id` values in the `sector` items)
+against `master/companies.csv`, and list pairs you believe are one company, each with a reason
+you can stand behind (when it was renamed, who it merged with). Keep the one whose name is
+current and full: a renamed or merged firm rolls up to its current name, and the old name
+stays one of its spellings. Write a CSV with `company_a, company_b, keep, confidence, reason`
+(`keep` is a company_id, or `company_id|Full name` for a new full name). Then:
+
+```
+python "<skill>/scripts/pipeline.py" pairs --run "<run folder>" --file "<csv>"
+```
+
+Each pair becomes a `company_pair` item with your suggestion. Only a person answers it. Do
+not propose two companies that only share a word or a group name: a group's companies stay
+apart unless the person ruled otherwise.
 
 For every item show: the raw value, the samples, how many rows it affects, the tool's
 suggestion and reason, and the allowed answers. Add your own reading where it helps, always
@@ -281,7 +300,11 @@ Use this structure, so the person can check that nothing was lost:
    values you signed, used in the upload but not verified. Say who should check them.
    Also read out any `run_summary` warning (for example one company given two sectors), and
    the count of new companies added to master, not confirmed.
-7. **Suggestions for the tool**, if any (step 6).
+7. **Company spellings combined.** The `company_combining` sheet of the ops log: each raw
+   spelling that became another company name, with rows, why and who decided (spellings
+   approved as the same, roll-ups, merges). Show it as a table and ask the person to check
+   every line. A wrong line is taken back with `decide.py undo` and answered again.
+8. **Suggestions for the tool**, if any (step 6).
 
 ## Step 6: suggestions, one at a time
 

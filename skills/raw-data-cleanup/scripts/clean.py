@@ -273,6 +273,60 @@ class CompanyResolver:
                 best, best_len = ocid, len(short)
         return best
 
+    def old_rule(self, a, b):
+        """True when the first three checks (core, spelling, whole words inside) would ask about these two names.
+        Such a pair was asked when the second name first came in, so the known-pair scan leaves it alone."""
+        ca, cb = self.m.company_core(a), self.m.company_core(b)
+        if not ca or not cb:
+            return False
+        if ca == cb:
+            return True
+        if (len(ca) >= 5 or len(cb) >= 5) and ca[:2] == cb[:2] and abs(len(ca) - len(cb)) <= 4 \
+                and difflib.SequenceMatcher(None, ca, cb).ratio() >= self.ratio:
+            return True
+        wa, wb = self._words(a), self._words(b)
+        short, long_ = (wa, wb) if len(wa) < len(wb) else (wb, wa)
+        return bool(short) and short != long_ and len("".join(short)) >= 3 and any(
+            long_[i:i + len(short)] == short for i in range(len(long_) - len(short) + 1))
+
+    def pair_rule(self, a, b):
+        """Fix F04: (reason, confidence) when one name is the other's initials, or one core starts or ends with the
+        other (3 letters or more); else None. Only ever asks: one company under its initials ("QRS"), spaced
+        initials ("J P Bank"), or an older name inside the merged one. Never merges."""
+        wa, wb = self._words(a), self._words(b)
+        ca, cb = "".join(wa), "".join(wb)
+        if not ca or not cb or ca == cb:
+            return None
+        for words, core in ((wa, cb), (wb, ca)):
+            if len(words) >= 2 and len(core) >= 2 and "".join(w[0] for w in words) == core:
+                return ("One name is the initials of the other ('%s' and '%s'): the same company, or a different "
+                        "company with the same initials" % (tidy(a), tidy(b)), "medium")
+        short, long_ = (ca, cb) if len(ca) < len(cb) else (cb, ca)
+        if len(short) >= 3 and (long_.startswith(short) or long_.endswith(short)):
+            return ("One name starts or ends with the other ('%s' and '%s'): the same company under a shorter, older "
+                    "or merged name, or a different company" % (tidy(a), tidy(b)), "low")
+        return None
+
+    def pair_scan(self, cids):
+        """Fix F04: pairs of companies already in master, at least one of them used in this run, that the initials or
+        starts/ends-with check finds and no earlier check asked. A pair a person answered is left out.
+        Returns [(company_id_a, company_id_b, reason, confidence)], each pair once, a < b."""
+        out, seen = [], set()
+        companies = [(r["company_id"], r["company"]) for r in self.m.t["companies"]]
+        for cid in sorted(cids):
+            if cid not in self.m.company:
+                continue
+            name = self.m.company[cid]["company"]
+            for oid, other in companies:
+                pair = tuple(sorted((cid, oid)))
+                if oid == cid or pair in seen or self.m.pair_answer(*pair):
+                    continue
+                seen.add(pair)
+                why = self.pair_rule(name, other)
+                if why and not self.old_rule(name, other):
+                    out.append(pair + why)
+        return out
+
     def resolve(self, name):
         """Return ("id", company_id) or ("review", suggestion_id, reason, confidence)."""
         key = self.m.company_key(name)
@@ -302,6 +356,12 @@ class CompanyResolver:
                     res = ("review", inside, "One name contains the other ('%s' and '%s'): the same company, a "
                            "unit or hiring track of it, or a different company" % (tidy(name), self.m.company[inside]["company"]),
                            "low")
+            if res is None:
+                for r in self.m.t["companies"]:
+                    why = self.pair_rule(name, r["company"])
+                    if why:
+                        res = ("review", r["company_id"]) + why
+                        break
             if res is None:
                 cid = self.m.add_company(name, "Company", note=AUTO_ADDED_NOTE)
                 self._add_core(name, cid)

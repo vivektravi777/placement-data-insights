@@ -33,11 +33,12 @@ Values use a plain `|` between parts. Put the whole value in double quotes.
 | `year_overlap` | Exactly one of the answers the item lists: `keep_both`, `merge`, or `keep_one: <file> > <sheet>` copied as printed |
 | `offer_tag` | `placement` (the bracket is an offer tag), `part_of_name`, `short_form` (the bracket is the company's short form, as in `Ridgeway & Lowe (RL)`: the name is the text outside it and the bracket is saved as another spelling of the company), `placement_with_note` (a placement; the bracket text goes to the upload's `note`) or `placement_with_note:Company name` (that name; the whole cell goes to the note), or `out_of_scope`. `--decision unknown` keeps it as a placement with offer type `Unknown` |
 | `one_company` | `one` (approve: the cell is the company and a place, as in `Acme Systems\|India`; the place is logged, never a company) or `two` (two companies: the row is held as `two_companies_in_cell`). Places are in `master/place_words.csv` |
-| `company` | Asked when a name is close to a known company, or one name contains the other (`Vantorix Technology Solutions` and `Vantorix`; a hiring track like `Vantorix NextGen` may be its own company). Several at once: `--id Q-1,Q-2`. Usually no value: `approved` = same as the suggested company, `rejected` = a different, new company. To point at another known company: `changed` with its `company_id` |
+| `company` | Asked when a name is close to a known company, or one name contains the other (`Vantorix Technology Solutions` and `Vantorix`; a hiring track like `Vantorix NextGen` may be its own company). Several at once: `--id Q-1,Q-2`. Usually no value: `approved` = same as the suggested company, `rejected` = a different, new company. To point at another known company: `changed` with its `company_id`. When the new spelling is the full name and the known one is short (initials, an older name): `changed` with `company_id\|Full name`, and the company takes that name; its old name stays a spelling. `rejected` is remembered: the two are never asked about again |
 | `degree` | `"Degree\|level\|group"`, for example `"B.Tech\|Bachelor\|Engineering"`. When the text also holds a branch, add the part that is the degree: `"B.Tech\|Bachelor\|Engineering\|b tech"`. When the text is only a branch: `"branch_only:Full branch name"` |
 | `branch` | `"Full branch name"` or `"Full branch name\|Program group"` |
 | `missing_degree` | A degree known in `master/degrees.csv` (`B.Tech`, `btech`), or `approved` to take the suggestion |
 | `missing_branch` | A branch name, or `approved` to take the suggestion |
+| `company_pair` | Two companies already in master that may be one (fix F04): one is the initials of the other, one name starts or ends with the other, or the AI proposed the pair with a reason. `approved` = merge, keeping the suggested company. `changed` with the `company_id` to keep (one of the two), or `company_id\|Full name` to keep it under its full name. `changed` with `different` (or `rejected`) = two companies; the pair is never asked again. A merge points every spelling of the other company to the kept one and removes the other's row; a sector a person gave only to the other moves to the kept one. Only a person answers |
 | `sector` | A sector from `master/sectors.csv`, a new sector, or `not_a_company`. The sector `Education` marks the employer as a college; it then stays out of the employer insights |
 | `role` | `"Role\|Role family"`. `--decision unknown` keeps the title with role family `Unknown` |
 | `seniority` | Asked for a title no level word places ("Software Engineer"): `Entry`, `Mid`, `Senior` or `Leadership`, the level the job market gives that title. `--decision unknown` saves `Unknown`. Saved as a title row in `master/seniority_rules.csv`, never asked again. Founder titles are not asked |
@@ -114,7 +115,9 @@ The answer is saved in `master/roles.csv` and not asked again.
 python "<skill>/scripts/decide.py" undo --run "<run folder>" --id <Q-id or H-id> --by "<person>"
 ```
 
-Then run pass 1 again. The item comes back as pending and is answered afresh. Undo works for
+Then run pass 1 again. The item comes back as pending and is answered afresh. Undo of a
+`company_pair` merge splits the two companies again, with their names, sectors and spellings
+as they were. Undo of a `company` answer with a full name gives the company its old name back. Undo works for
 decisions made in this run, and only under a person's name. Never fix a wrong answer by
 editing a master file.
 

@@ -108,6 +108,8 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
     elif decision == "rejected":
         if kind == "company":
             value = "new"
+        elif kind == "company_pair":
+            value = "different"
         else:
             raise DecisionError("'rejected' has no meaning here; use changed with --value")
     else:
@@ -212,13 +214,33 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
             value = st["suggest"]
         if value.lower() == "new":
             value = m.add_company(st["name"])
+            m.flush_companies()
+            # a different company from the one suggested: the known-pair scan never asks this pair again (fix F04)
+            m.save_pair_different(value, st["suggest"], by, item.get("suggestion_reason", ""))
         else:
-            cid = re.search(r"C-[0-9A-F]{8}", value.upper())
-            if not cid or cid.group(0) not in m.company:
-                raise DecisionError("Give an existing company_id, or 'new'")
-            value = cid.group(0)
-            m.add_company_alias(st["name"], value)
-        m.flush_companies()
+            cid, final_name = _company_answer(m, value, "Give an existing company_id, C-...|Full name, or 'new'")
+            m.add_company_alias(st["name"], cid)
+            m.flush_companies()
+            if final_name:
+                try:
+                    m.rename_company(cid, final_name, m.company_key(st["name"]), by, item.get("suggestion_reason", ""))
+                except ValueError as e:
+                    raise DecisionError(str(e))
+            value = cid + ("|" + tidy(final_name) if final_name else "")
+    elif kind == "company_pair":
+        if norm(value) in ("different", "new", "not same"):
+            m.save_pair_different(st["a"], st["b"], by, st.get("reason", ""))
+            value = "different"
+        else:
+            keep, final_name = _company_answer(m, value, "Give the company_id to keep (%s or %s), C-...|Full name, or "
+                                                         "'different'" % (st["a"], st["b"]))
+            if keep not in (st["a"], st["b"]):
+                raise DecisionError("Keep one of the two companies: %s or %s" % (st["a"], st["b"]))
+            try:
+                m.merge_companies(keep, st["b"] if keep == st["a"] else st["a"], by, final_name, st.get("reason", ""))
+            except ValueError as e:
+                raise DecisionError(str(e))
+            value = keep + ("|" + tidy(final_name) if final_name else "")
     elif kind == "sector":
         c = m.company[st["company_id"]]
         if norm(value) == "not a company":
@@ -292,6 +314,15 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
     else:
         raise DecisionError("This item cannot be decided here (kind %s)" % kind)
     return value
+
+
+def _company_answer(m, value, error):
+    """'C-1234ABCD' or 'C-1234ABCD|Full name' -> (company_id, full name or ""). The company must be in master."""
+    head, _, name = str(value).partition("|")
+    cid = re.search(r"C-[0-9A-F]{8}", head.upper())
+    if not cid or cid.group(0) not in m.company:
+        raise DecisionError(error)
+    return cid.group(0), name.strip()
 
 
 # held rows that a person may keep with the value Unknown (fix F01, ruling P61): a blank or broken company, pay,
@@ -395,9 +426,14 @@ def undo(run_dir, ids, by):
             elif kind in ("tag_cell", "one_company"):
                 m.remove("offer_tags", {"scope": "cell", "text": st["text"]})
             elif kind == "company":
-                m.remove("company_aliases", {"alias": m.company_key(st["name"]), "company_id": saved})
-                if not any(r["company_id"] == saved for r in m.t["company_aliases"]):
-                    m.remove("companies", {"company_id": saved})      # it existed only through this decision
+                cid = saved.partition("|")[0]
+                m.undo_pair(cid, "spelling:" + m.company_key(st["name"]))     # a full name given: the old name is back
+                m.undo_pair(cid, st["suggest"])                               # 'new': the pair may be asked again
+                m.remove("company_aliases", {"alias": m.company_key(st["name"]), "company_id": cid})
+                if not any(r["company_id"] == cid for r in m.t["company_aliases"]):
+                    m.remove("companies", {"company_id": cid})      # it existed only through this decision
+            elif kind == "company_pair":
+                m.undo_pair(st["a"], st["b"])                      # a merge is split again; 'different' is forgotten
             elif kind == "sector":
                 m.company[st["company_id"]].update(sector="", sector_decided="", employer_type="Company",
                                                    decided_by="", verified="", note="")

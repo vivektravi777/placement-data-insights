@@ -604,7 +604,7 @@ class DemoRun(Base):
             pass
         self.assertEqual([s.name for s in read_xlsx(self.ops)],
                          ["README", "run_summary", "row_balance", "before_after", "column_mapping", "held_rows",
-                          "review_queue", "change_log", "audit", "suggestions"])
+                          "review_queue", "company_combining", "change_log", "audit", "suggestions"])
         for r in sheet(upload, "placements_clean"):
             self.assertIsInstance(r["pay_lpa"], (int, float))
             self.assertTrue(r["company_id"].startswith("C-"))
@@ -1779,7 +1779,7 @@ class RealTestReadiness(Base):
         from master import HEADERS
         files = sorted(f for f in os.listdir(os.path.join(SKILL, "master")) if f.endswith(".csv"))
         self.assertEqual(files, sorted(k + ".csv" for k in HEADERS))
-        self.assertEqual(len(files), 20)                                     # 20 since 3.1.0: place_words
+        self.assertEqual(len(files), 21)                                     # 21 since 3.5.0: company_pairs
         # no script reaches outside the skill folder
         for f in os.listdir(os.path.join(SKILL, "scripts")):
             if f.endswith(".py"):
@@ -2799,6 +2799,147 @@ class AutoAddedCompanies(Base):
         self.again()
         self.assertEqual((self.row()["note"], self.row()["verified"]), ("Software firm per its website", ""))
         self.assertEqual(self.count(), 0)       # no longer auto-added: it is on the AI confirm list instead
+
+
+class SplitCompanies(Base):
+    """Fix F04 (ruling P66): one company under its initials, an older name or spaced initials is asked, never merged;
+    two companies already in master can be merged by a person's answer, which undo splits again; the AI may propose
+    pairs; the ops log lists every company spelling the run combined (company_combining)."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+
+    def rows(self, *companies):
+        return "".join("2022-23,B.Tech,Civil Engineering,\"%s\",6\n" % c for c in companies)
+
+    def items(self, res, field):
+        return [i for i in res.pending_items if i["field"] == field]
+
+    def known(self, *names):
+        m = Master(self.master)
+        ids = [m.add_company(n) for n in names]
+        m.flush_companies()
+        return ids
+
+    def cid(self, name):
+        m = Master(self.master)
+        return m.company_by_alias.get(m.company_key(name))
+
+    def combining(self):
+        return {(r[1], r[2]): r for r in sheet_grid(self.ops, "company_combining")[1:]}
+
+    def test_new_initials_are_asked_and_kept_under_the_full_name(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.rows(*["Quantum Ridge Systems"] * 3 + ["QRS"]))])
+        it = self.items(res, "company")
+        self.assertEqual([i["raw_value"] for i in it], ["QRS"])
+        self.assertIn("initials", it[0]["suggestion_reason"])
+        self.decide(it[0], "approved")
+        res = self.again()
+        self.assertEqual({p["company_name"] for p in res.placements}, {"Quantum Ridge Systems"})
+        line = self.combining()[("QRS", "Quantum Ridge Systems")]
+        self.assertEqual((line[4], line[6]), (1, "Asha"))
+        self.assertIn("same company", line[5])
+
+    def test_a_full_name_given_in_the_answer_renames_the_company_and_undo_restores_it(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.rows(*["QRS"] * 3 + ["Quantum Ridge Systems"]))])
+        it = self.items(res, "company")[0]
+        qrs = self.cid("QRS")
+        self.decide(it, "changed", "%s|Quantum Ridge Systems" % qrs)
+        res = self.again()
+        self.assertEqual({(p["company_id"], p["company_name"]) for p in res.placements}, {(qrs, "Quantum Ridge Systems")})
+        self.assertEqual(self.combining()[("QRS", "Quantum Ridge Systems")][4], 3)     # the initials stay a spelling
+        decide.undo(self.run_dir, [it["queue_id"]], "Asha")
+        self.assertEqual(Master(self.master).company[qrs]["company"], "QRS")
+        res = self.again()
+        self.assertEqual([i["raw_value"] for i in self.items(res, "company")], ["Quantum Ridge Systems"])
+
+    def test_spaced_initials_and_an_older_name_inside_a_merged_name_are_asked(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.rows(
+            "JK Bank", "JK Bank", "J K Bank Group & Co.", "KMT", "KMT", "KMTVerdant", "Kestrel Consulting Engineers",
+            "KCS"))])
+        asked = {i["raw_value"]: i for i in self.items(res, "company")}
+        self.assertEqual(sorted(asked), ["J K Bank Group & Co.", "KMTVerdant"])   # KCS is not KCE: not asked
+        self.assertIn("starts or ends", asked["KMTVerdant"]["suggestion_reason"])
+
+    def test_two_known_companies_are_asked_merged_and_split_again(self):
+        qrs, full = self.known("QRS", "Quantum Ridge Systems")
+        res = self.start([self.write("p.csv", self.HEAD + self.rows("QRS", "QRS", "Quantum Ridge Systems"))])
+        self.assertEqual(self.items(res, "company"), [])
+        pair = self.items(res, "company_pair")
+        self.assertEqual(len(pair), 1)
+        self.assertEqual((pair[0]["suggestion"], pair[0]["rows_affected"], pair[0]["suggested_by"]), (full, 3, "rule"))
+        upload, res2 = pipeline.pass2(self.run_dir)
+        self.assertIsNone(upload)                                       # a pair question stops pass 2 like any other
+        with self.assertRaises(decide.DecisionError):
+            self.decide(pair[0], "approved", by="Claude", reason="same firm")   # only a person merges
+        with self.assertRaises(decide.DecisionError):
+            self.decide(pair[0], "changed", "C-00000000")
+        self.decide(pair[0], "approved")
+        m = Master(self.master)
+        self.assertNotIn(qrs, m.company)
+        self.assertEqual(m.company_by_alias[m.company_key("QRS")], full)
+        res = self.again()
+        self.assertEqual({p["company_id"] for p in res.placements}, {full})
+        self.assertEqual(self.items(res, "company_pair"), [])
+        line = self.combining()[("QRS", "Quantum Ridge Systems")]
+        self.assertEqual((line[3], line[4], line[6]), (full, 2, "Asha"))
+        self.assertIn("Merged", line[5])
+        decide.undo(self.run_dir, [pair[0]["queue_id"]], "Asha")
+        m = Master(self.master)
+        self.assertEqual((m.company[qrs]["company"], m.company_by_alias[m.company_key("QRS")]), ("QRS", qrs))
+        res = self.again()
+        self.assertEqual(len(self.items(res, "company_pair")), 1)
+        self.assertEqual(self.combining(), {})
+
+    def test_a_merge_can_take_a_full_name_and_keeps_a_persons_sector(self):
+        jk, jkg = self.known("JK Bank", "J K Bank Group & Co.")
+        m = Master(self.master)
+        m.company[jk].update(sector="Banking", sector_decided="yes", decided_by="Asha", verified="yes")
+        m.save("companies")
+        res = self.start([self.write("p.csv", self.HEAD + self.rows("JK Bank", "J K Bank Group & Co."))])
+        pair = self.items(res, "company_pair")[0]
+        self.assertIn("starts or ends", pair["suggestion_reason"])
+        self.decide(pair, "changed", "%s|JK Bank Group" % jkg)
+        m = Master(self.master)
+        self.assertEqual((m.company[jkg]["company"], m.company[jkg]["sector"]), ("JK Bank Group", "Banking"))
+        res = self.again()
+        self.assertEqual({p["company_name"] for p in res.placements}, {"JK Bank Group"})
+
+    def test_different_is_never_asked_again_and_old_checks_are_left_alone(self):
+        self.known("KMT", "KMTVerdant", "Vantorix", "Vantorix Technology Solutions")
+        res = self.start([self.write("p.csv", self.HEAD + self.rows(
+            "KMT", "KMTVerdant", "Vantorix", "Vantorix Technology Solutions"))])
+        pair = self.items(res, "company_pair")
+        self.assertEqual([p["raw_value"].split(" (")[0] for p in pair], ["KMT"])   # the 'contains' pair was asked earlier
+        self.decide(pair[0], "changed", "different")
+        res = self.again()
+        self.assertEqual(self.items(res, "company_pair"), [])
+        res = self.start([self.write("p2.csv", self.HEAD + self.rows("KMT", "KMTVerdant"))])
+        self.assertEqual(self.items(res, "company_pair"), [])
+
+    def test_new_on_a_company_question_is_remembered_as_different(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.rows("KMT", "KMT", "KMTVerdant"))])
+        self.decide(self.items(res, "company")[0], "rejected")
+        res = self.again()
+        self.assertEqual((self.items(res, "company"), self.items(res, "company_pair")), ([], []))
+
+    def test_the_ai_proposes_pairs_and_a_person_decides(self):
+        a, b, c = self.known("Northwind Systems", "Helix Freight", "Orbis Logistics")
+        res = self.start([self.write("p.csv", self.HEAD + self.rows("Helix Freight", "Orbis Logistics"))])
+        self.assertEqual(self.items(res, "company_pair"), [])
+        path = self.write("pairs.csv", "company_a,company_b,keep,confidence,reason\n"
+                                       "%s,%s,%s|Orbis Logistics Group,high,Helix was renamed Orbis in 2022\n"
+                                       "%s,C-00000000,%s,high,x\n"
+                                       "%s,%s,%s,medium,\n" % (b, c, c, a, a, a, b, a))
+        saved, refused = pipeline.save_pairs(self.run_dir, path)
+        self.assertEqual((len(saved), len(refused)), (1, 2))
+        res = self.again()
+        pair = self.items(res, "company_pair")
+        self.assertEqual((len(pair), pair[0]["suggested_by"], pair[0]["suggestion"]),
+                         (1, "ai", "%s|Orbis Logistics Group" % c))
+        self.decide(pair[0], "approved")
+        res = self.again()
+        self.assertEqual({p["company_name"] for p in res.placements}, {"Orbis Logistics Group"})
+        self.assertEqual(self.items(res, "company_pair"), [])
+        self.assertIn("renamed", self.combining()[("Helix Freight", "Orbis Logistics Group")][5])
 
 
 def sheet_grid(path, name):

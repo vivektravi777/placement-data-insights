@@ -1075,3 +1075,11 @@ Done, I ran it
 ```
 
 He ran `decide.py held ... --decision unknown --by "Vivek"` for the 25 batch rows himself (Claude's command was refused for signing as him). Released rows raised 32 items. Popups: "PGDM Full Time" branch "Unknown (Recommended)"; PGDM no branch "Unknown (Recommended)"; `Adhani Groups` vs Adani group "New company"; `worley india` vs Worley "Same company (Recommended)". 29 one-row sector / role / seniority items signed by Claude, unverified (D85). Pending 0.
+
+## P68 - 2026-12-08 - Resume first shared run; build F04
+
+```text
+continue the handoff first-shared-run-ins0001
+```
+
+Popups: readback "Go: build F04 (Recommended)"; pair answers "New company_pairs.csv (Recommended)"; report "Ops log sheet + private MD (Recommended)"; AI pairs "New 'pairs' command (Recommended)". Built as raw-data-cleanup 3.5.0 (D88). Next-step popup: "Eval loop first (Recommended)"; eval (skill-creator, step-16 iteration-1): new 10/10, old 7/10 (eval 2 not discriminating). Commit popup: "Commit 3.5.0 (Recommended)".

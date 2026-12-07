@@ -7,6 +7,7 @@ import csv
 import datetime
 import hashlib
 import io
+import json
 import os
 import re
 
@@ -15,6 +16,11 @@ HEADERS = {
     "companies": ["company_id", "company", "sector", "sector_decided", "employer_type", "added_on",
                   "verified", "decided_by", "note"],
     "company_aliases": ["alias", "company_id"],
+    # fix F04: a person's answer about two names of one company. decision same (merged, or a known company given its
+    # full name) or different (never asked again). kept_before / removed_row / moved_aliases / added_alias let undo
+    # put both companies back as they were
+    "company_pairs": ["company_id_a", "company_id_b", "decision", "kept_id", "reason", "kept_before", "removed_row",
+                      "moved_aliases", "added_alias", "decided_by", "decided_on"],
     "sectors": ["sector"],
     "degrees": ["alias", "degree", "degree_level", "program_group"],
     "branches": ["institute_id", "alias", "branch", "program_group"],
@@ -151,6 +157,7 @@ class Master:
         self.settings = {r["key"]: r["value"] for r in t["settings"]}
         self.company_by_alias = {r["alias"]: r["company_id"] for r in t["company_aliases"]}
         self.company = {r["company_id"]: r for r in t["companies"]}
+        self.pairs = {(r["company_id_a"], r["company_id_b"]): r for r in t["company_pairs"]}
         # a git merge of two people's answers can leave one company with two sectors; the later row wins.
         # Listed so the run can warn (design s18 row 38)
         sectors = {}
@@ -318,6 +325,97 @@ class Master:
             self.t["company_aliases"].append({"alias": key, "company_id": company_id})
             self.company_by_alias[key] = company_id
             self._dirty_companies = True
+
+    # ------------------------------------------------------------ fix F04: one company under two names
+    @staticmethod
+    def pair_ids(a, b):
+        return tuple(sorted((a, b)))
+
+    def pair_answer(self, a, b):
+        """The saved answer about two companies (or a company and a spelling), or None."""
+        return self.pairs.get(self.pair_ids(a, b))
+
+    def _pair_row(self, a, b, decision, by, **kw):
+        a, b = self.pair_ids(a, b)
+        row = {"company_id_a": a, "company_id_b": b, "decision": decision, "decided_by": by, "decided_on": today()}
+        row.update(kw)
+        self.upsert("company_pairs", {"company_id_a": a, "company_id_b": b}, row)
+
+    def save_pair_different(self, a, b, by, reason=""):
+        """Two companies a person said are different: the pair is never asked again."""
+        self._pair_row(a, b, "different", by, reason=reason)
+
+    def merge_companies(self, keep, drop, by, final_name="", reason=""):
+        """Two companies in master are one (a person's answer). Every spelling of `drop` now points to `keep`, the
+        `drop` row is removed, and `keep` takes final_name (its full name) when given; its old name stays a spelling.
+        A sector a person gave only to `drop` moves to `keep`. Logged in company_pairs so undo can split them again."""
+        if keep == drop or keep not in self.company or drop not in self.company:
+            raise ValueError("merge needs two different companies in master")
+        k, d = self.company[keep], self.company[drop]
+        before, removed = json.dumps(k, ensure_ascii=False), json.dumps(d, ensure_ascii=False)
+        moved = [r["alias"] for r in self.t["company_aliases"] if r["company_id"] == drop]
+        for r in self.t["company_aliases"]:
+            if r["company_id"] == drop:
+                r["company_id"] = keep
+        if k["sector_decided"] != "yes" and d["sector_decided"] == "yes":
+            for col in ("sector", "sector_decided", "employer_type", "decided_by", "verified", "note"):
+                k[col] = d[col]
+        added = self._rename(keep, final_name)
+        self.t["companies"][:] = [r for r in self.t["companies"] if r["company_id"] != drop]
+        self.save("companies")
+        self.save("company_aliases")
+        self._pair_row(keep, drop, "same", by, kept_id=keep, reason=reason, kept_before=before, removed_row=removed,
+                       moved_aliases="|".join(moved), added_alias=added)
+
+    def rename_company(self, cid, final_name, spelling_key, by, reason=""):
+        """A new spelling a person said is a known company, under the spelling's full name: the company takes the
+        name, its old name stays a spelling. Logged in company_pairs against the spelling, so undo restores the name."""
+        before = json.dumps(self.company[cid], ensure_ascii=False)
+        added = self._rename(cid, final_name)
+        self.save("companies")
+        self.save("company_aliases")
+        self._pair_row(cid, "spelling:" + spelling_key, "same", by, kept_id=cid, reason=reason, kept_before=before,
+                       added_alias=added)
+
+    def _rename(self, cid, final_name):
+        """Give a company a new name; the new name becomes one of its spellings. Returns the spelling key added."""
+        final_name = tidy(final_name)
+        if not final_name or final_name == self.company[cid]["company"]:
+            return ""
+        other = self.company_by_alias.get(self.company_key(final_name))
+        if other and other != cid:
+            raise ValueError("'%s' is already the spelling of another company (%s)" % (final_name, other))
+        self.company[cid]["company"] = final_name
+        key = self.company_key(final_name)
+        if other:
+            return ""
+        self.t["company_aliases"].append({"alias": key, "company_id": cid})
+        self.company_by_alias[key] = cid
+        return key
+
+    def undo_pair(self, a, b):
+        """Take back a saved pair answer: a merge is split again, a renamed company gets its old name back."""
+        row = self.pair_answer(a, b)
+        if not row:
+            return False
+        if row["decision"] == "same":
+            keep = row["kept_id"]
+            if row["added_alias"]:
+                self.t["company_aliases"][:] = [r for r in self.t["company_aliases"]
+                                                if not (r["alias"] == row["added_alias"] and r["company_id"] == keep)]
+            if row["removed_row"]:
+                drop = json.loads(row["removed_row"])
+                self.t["companies"].append({h: drop.get(h, "") for h in HEADERS["companies"]})
+                moved = set(row["moved_aliases"].split("|")) if row["moved_aliases"] else set()
+                for r in self.t["company_aliases"]:
+                    if r["alias"] in moved and r["company_id"] == keep:
+                        r["company_id"] = drop["company_id"]
+            if row["kept_before"] and keep in self.company:
+                self.company[keep].update(json.loads(row["kept_before"]))
+            self.save("companies")
+            self.save("company_aliases")
+        self.remove("company_pairs", {"company_id_a": row["company_id_a"], "company_id_b": row["company_id_b"]})
+        return True
 
     def flush_companies(self):
         if getattr(self, "_dirty_companies", False):

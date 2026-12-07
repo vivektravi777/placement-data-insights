@@ -5,6 +5,7 @@
   python scripts/pipeline.py pass2 --run <run folder>
   python scripts/pipeline.py pass1 ... --suggest-from <earlier master folder>   (its answers shown as suggestions)
   python scripts/pipeline.py propose --run <run folder> --file proposals.csv   (the AI's suggestions; nothing decided)
+  python scripts/pipeline.py pairs --run <run folder> --file pairs.csv   (the AI's same-company pairs; a person decides)
 
 Folders, in an `output` folder next to the input files, never inside the skill:
   output/<Institute Name>/ops_log_<run_id>.xlsx      the two files the ops person uses
@@ -872,6 +873,9 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                  "master/companies.csv has %s for %s. The last row is used; keep one row and delete the other"
                  % (" and ".join("'%s'" % (x or "not a company") for x in found), cid))
     res.used = used
+    # fix F04: two companies already in master that may be one (initials, or one name starts or ends with the other)
+    for a, b, why, conf in resolver.pair_scan(used):
+        pair_item(res, a, b, why, conf, "rule")
     # companies pass 1 saved to master before any person saw them (ruling P58)
     res.auto_added = sum(1 for c in m.t["companies"] if master.auto_added(c))
 
@@ -887,6 +891,128 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
     res.pending_held = [h for h in res.held if not h["decision"]]
     build_summaries(res)
     return res
+
+
+PAIR_OPTIONS = ("C-... (the same company; keep this one and its name) / C-...|Full name (the same company, saved "
+                "under its full name) / different")
+
+
+def pair_item(res, a, b, why, conf, by, keep=""):
+    """Fix F04: ask whether two companies in master are one. The suggestion keeps the longer name, the full name
+    (ruling P66: a merged company keeps its full name; initials and older names stay its spellings)."""
+    m, used = res.m, getattr(res, "used", {})
+    a, b = Master.pair_ids(a, b)
+    if not keep:
+        keep = a if len(m.company[a]["company"]) >= len(m.company[b]["company"]) else b
+    return res.run.item("company_pair", [a, b], table="both",
+                        raw_value="%s (%s) | %s (%s)" % (m.company[a]["company"], a, m.company[b]["company"], b),
+                        rows_affected=used.get(a, 0) + used.get(b, 0), blocks_rows="no", suggestion=keep,
+                        suggestion_reason=why, suggested_by=by, confidence=conf, options=PAIR_OPTIONS,
+                        store={"kind": "company_pair", "a": a, "b": b, "reason": why})
+
+
+def pair_proposals_path(run_dir):
+    return os.path.join(run_dir, "pair_proposals.json")
+
+
+def load_pair_proposals(run_dir):
+    if os.path.exists(pair_proposals_path(run_dir)):
+        with io.open(pair_proposals_path(run_dir), encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
+def add_pair_proposals(run_dir, res):
+    """The AI's same-company pairs (pairs command) become company_pair questions. A pair a person answered, a
+    company that is no longer in master, or a pair the rules already ask about is left as it is."""
+    m = res.m
+    have = {i["queue_id"] for i in res.run.items}
+    for p in load_pair_proposals(run_dir):
+        a, b = p["company_a"], p["company_b"]
+        if a not in m.company or b not in m.company or m.pair_answer(a, b):
+            continue
+        before = len(res.run.items)
+        qid = pair_item(res, a, b, p["reason"], p["confidence"], "ai", keep=p["keep"])
+        if qid not in have and len(res.run.items) > before:
+            res.pending_items.append(res.run.items[-1])
+
+
+def save_pairs(run_dir, path):
+    """Save the AI's proposed same-company pairs from a CSV: company_a, company_b, keep, confidence, reason.
+    keep is the company_id to keep, or company_id|Full name. Returns (saved, refused). Nothing is decided."""
+    state = load_state(run_dir)
+    m = Master(state["master"])
+    with io.open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if rows and not {"company_a", "company_b", "keep", "confidence", "reason"} <= set(rows[0]):
+        raise SystemExit("The pairs file needs the columns company_a, company_b, keep, confidence, reason")
+    props = {(p["company_a"], p["company_b"]): p for p in load_pair_proposals(run_dir)}
+    saved, refused = [], []
+    for n, r in enumerate(rows, 2):
+        a, b = (r.get("company_a") or "").strip().upper(), (r.get("company_b") or "").strip().upper()
+        keep, conf, why = tidy(r.get("keep")), (r.get("confidence") or "").strip().lower(), tidy(r.get("reason"))
+        kid = keep.partition("|")[0].strip().upper()
+        problem = ("%s is not a company in master" % (a if a not in m.company else b)
+                   if a not in m.company or b not in m.company else
+                   "the two companies are the same company_id" if a == b else
+                   "a person already answered this pair" if m.pair_answer(a, b) else
+                   "keep must be %s or %s (optionally |Full name)" % (a, b) if kid not in (a, b) else
+                   "confidence must be high, medium or low" if conf not in CONFIDENCE else
+                   "no reason" if not why else "")
+        if problem:
+            refused.append("line %d: %s" % (n, problem))
+            continue
+        a, b = Master.pair_ids(a, b)
+        name = keep.partition("|")[2].strip()
+        props[(a, b)] = {"company_a": a, "company_b": b, "keep": kid + ("|" + name if name else ""),
+                         "confidence": conf, "reason": why}
+        saved.append("%s | %s" % (a, b))
+    with io.open(pair_proposals_path(run_dir), "w", encoding="utf-8") as f:
+        json.dump(list(props.values()), f, indent=1, ensure_ascii=False)
+    return saved, refused
+
+
+COMBINE_RULES = ("alias_from_master", "short_form_alias", "place_after_bar")
+COMBINING_COLS = ["run_id", "raw_spelling", "final_company", "company_id", "rows", "why", "decided_by"]
+
+
+def company_combining(res, state, decisions):
+    """Fix F04: every raw company spelling this run combined into another name: spellings a person approved as the
+    same, roll-ups, merges of two companies. One line per (raw spelling, final company), with its rows, why and who
+    decided. A wrong line is corrected through the same answer (decide.py undo, then answer again)."""
+    m = res.m
+    count = {}
+    for c in res.change:
+        # a spelling that differs only in case or spaces is the same spelling, not a combining
+        if c["rule"] in COMBINE_RULES and c["column"].startswith("company")                 and m.company_key(c["before"]) != m.company_key(c["after"]):
+            k = (tidy(c["before"]), c["after"])
+            count[k] = count.get(k, 0) + 1
+    asked = {}          # spelling key -> (why, who) from this run's company answers
+    for qid, it in state.get("items_seen", {}).items():
+        d = decisions.get(qid)
+        if it["field"] == "company" and d and d["decision"] != "undone":
+            asked[m.company_key(it["store"]["name"])] = ("A person said it is the same company: " + it["suggestion_reason"],
+                                                         d["decided_by"])
+    merged = {}         # spelling key -> (why, who) from saved merges and renames
+    for r in m.t["company_pairs"]:
+        if r["decision"] != "same":
+            continue
+        keys = r["moved_aliases"].split("|") if r["moved_aliases"] else []
+        if r["kept_before"]:
+            keys.append(m.company_key(json.loads(r["kept_before"])["company"]))
+        if r["company_id_b"].startswith("spelling:"):
+            keys.append(r["company_id_b"][len("spelling:"):])
+        for k in keys:
+            merged[k] = ("Merged: one company under two names (%s)" % r["reason"] if r["removed_row"]
+                         else "Saved under its full name (%s)" % r["reason"], r["decided_by"])
+    out = []
+    for (raw, final), n in sorted(count.items(), key=lambda kv: (kv[0][1].lower(), -kv[1], kv[0][0].lower())):
+        key = m.company_key(raw)
+        why, who = merged.get(key) or asked.get(key) or (
+            "A spelling saved in master by an earlier answer" if key in m.company_by_alias else
+            "Short form or place in the cell, saved as a spelling", "master")
+        out.append([state["run_id"], raw, final, m.company_by_alias.get(m.company_key(final), ""), n, why, who])
+    return out
 
 
 def build_summaries(res):
@@ -1034,6 +1160,8 @@ README = [
     ("One year in two files or sheets", "The tool stops and asks: keep both, keep one, or merge. Rows left out by that answer are in held_rows with the reason overlap_left_out. Merge: a record in two sources counts once; repeats inside one source are kept."),
     ("column_mapping", "Every column of every table read: its heading, the standard field it maps to, and how that was decided (alias, AI plus person, layout profile)."),
     ("review_queue", "Values and layout questions that need a person. Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
+    ("company_pair", "Two companies already in master that may be one: one is the initials of the other (QRS and Quantum Ridge Systems), or one name starts or ends with the other (an older name inside the merged one). The AI may also propose pairs. Answers: the company_id to keep (its name stays), company_id|Full name, or different (never asked again). A merge points every spelling of the other company to the kept one; decide.py undo splits them again."),
+    ("company_combining", "Every raw company spelling this run combined into another name, with rows, why and who decided: spellings approved as the same, roll-ups, merges. Check it; a wrong line is corrected with decide.py undo and a new answer."),
     ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, an alumni batch that is not a year, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values. Rows a person removed are here too (removed_by_person), with who removed them. A blank or unreadable company, pay, year or batch can be kept as Unknown by a person (change_log value_unknown_in_sitting); a year kept Unknown has its own batch_summary line."),
     ("Required fields", "The upload never has a blank in these columns. Placements: graduating_year, degree, branch, offer_type, company_name. Alumni: uuid, program_group, degree, degree_level, branch, graduating_year. Unknown is a value a person chose; a blank is never written. A degree or branch the file does not give is asked once per branch (or degree), with a suggestion when the same branch has one degree everywhere else in the files."),
     ("change_log", "One line per value the tool changed. A record with no line here was clean as received. A value a person typed for a held row has the rule value_given_in_sitting: before is the raw value, after is the final value."),
@@ -1367,11 +1495,15 @@ def write_ops_log(run_dir, state, res, pass_reached):
     held = [HELD_COLS] + [[h[k] for k in HELD_COLS] for h in res.held]
     change = sheet_rows(CHANGE_COLS, res.change, lead=[run_id])
     audit = sheet_rows(AUDIT_COLS, res.audit, lead=[run_id])
+    combining = company_combining(res, state, decisions)
+    add("Run", "Company spellings combined", len(combining),
+        "Lines in company_combining: raw spellings that became another company name. Check each one")
     path = ops_log_path(run_dir, run_id)
     write_xlsx(path, [("README", [["topic", "text"]] + [list(x) for x in README]), ("run_summary", summary),
                       ("row_balance", [BALANCE_COLS] + balance),
                       ("before_after", [BEFORE_AFTER_COLS] + before_after(res)),
                       ("column_mapping", mapping), ("held_rows", held), ("review_queue", queue),
+                      ("company_combining", [COMBINING_COLS] + combining),
                       ("change_log", change), ("audit", audit),
                       ("suggestions", [SUGGESTION_COLS] + [[x.get(k, "") for k in SUGGESTION_COLS] for x in suggestions])])
     pending = {"run_id": run_id, "pending_items": res.pending_items, "pending_held": res.pending_held,
@@ -1409,7 +1541,7 @@ def describe_pending(res, limit=40):
 
 SITTING_ORDER = ["refused_acknowledge", "csv_delimiter", "header_row", "table_split", "table_shape", "column_mapping",
                  "column_conflict", "year_meaning", "year_missing", "pay_unit", "pay_range", "make_alumni_ids",
-                 "year_overlap", "offer_tag", "one_company", "company", "degree", "branch", "missing_degree", "missing_branch",
+                 "year_overlap", "offer_tag", "one_company", "company", "company_pair", "degree", "branch", "missing_degree", "missing_branch",
                  "sector", "role", "seniority"]
 
 
@@ -1508,6 +1640,7 @@ def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=
     if suggest_from:            # kept for every later pass of this run
         state["suggest_from"] = os.path.abspath(suggest_from)
     res = compute(state["master"], state["institute_id"], state["placements"], state["alumni"], state.get("layouts_at_start"))
+    add_pair_proposals(run_dir, res)
     # pass 1 again after an undo or a new answer: the upload of an earlier pass 2 no longer matches the decisions
     drop_old_upload(run_dir, state)
     path = write_ops_log(run_dir, state, res, 1)
@@ -1525,6 +1658,7 @@ def drop_old_upload(run_dir, state):
 def pass2(run_dir):
     state = load_state(run_dir)
     res = compute(state["master"], state["institute_id"], state["placements"], state["alumni"], state.get("layouts_at_start"))
+    add_pair_proposals(run_dir, res)
 
     if res.pending_items or res.pending_held:
         drop_old_upload(run_dir, state)
@@ -1604,6 +1738,10 @@ def main(argv=None):
     p6 = sub.add_parser("propose", help="save the AI's suggestions for pending items; nothing is decided")
     p6.add_argument("--run", required=True)
     p6.add_argument("--file", required=True, help="CSV with queue_id, suggestion, confidence (high/medium/low), reason")
+    p7 = sub.add_parser("pairs", help="save the AI's proposed same-company pairs (fix F04); a person decides each")
+    p7.add_argument("--run", required=True)
+    p7.add_argument("--file", required=True, help="CSV with company_a, company_b, keep (company_id or company_id|Full "
+                                                  "name), confidence (high/medium/low), reason")
     p2 = sub.add_parser("pass2")
     p2.add_argument("--run", required=True)
     p3 = sub.add_parser("show", help="list what is pending in a run, in sitting order")
@@ -1641,6 +1779,20 @@ def main(argv=None):
         saved, refused = propose(a.run, a.file)
         pass1(None, None, None, None, run_dir=a.run)        # the ops log and pending.json show the suggestions now
         print("Suggestions saved: %d. Refused: %d" % (len(saved), len(refused)))
+        for line in refused:
+            print("  " + line)
+        return 0 if not refused else 1
+    if a.cmd == "pairs":
+        if not os.path.isfile(a.file):
+            print("Not a file: %s" % a.file)
+            return 2
+        try:
+            saved, refused = save_pairs(a.run, a.file)
+        except SystemExit as e:
+            print(e)
+            return 2
+        pass1(None, None, None, None, run_dir=a.run)        # each pair is now a company_pair question
+        print("Pairs saved: %d. Refused: %d" % (len(saved), len(refused)))
         for line in refused:
             print("  " + line)
         return 0 if not refused else 1

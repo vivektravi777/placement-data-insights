@@ -22,7 +22,7 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
 | F01 | Sitting, alumni held rows | Blank or broken required value (year, company, pay) has no "keep as Unknown" answer | FIXED (3.4.0) |
 | F02 | Sitting, every round | Questions do not say which file and sheet the doubt comes from | FIX AGREED |
 | F03 | Master, degree and branch lists | No closed standard list; free-text answers can create duplicates; no degree to branch link | FIX AGREED (data first) |
-| F04 | Pass 1 company check, run INS0001 | One company split under its initials, an older name, or spaced initials; no way to merge two known companies | FIX AGREED |
+| F04 | Pass 1 company check, run INS0001 | One company split under its initials, an older name, or spaced initials; no way to merge two known companies | FIXED (3.5.0) |
 
 ## Detail
 
@@ -155,4 +155,5 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   5a. Final name of a merged company = its full company name; initials and older names stay as spellings.
   6. Update SKILL.md, `references/answers.md`, ops log README text, `docs/design.md`, a D-entry; tests added.
 - **Order (P66):** "F01, run, then F04": built after pass 2 of run INS0001; the 3 pairs are then merged and pass 2 rerun.
-- **Status:** FIX AGREED
+- **Built (P68, D88):** new list `master/company_pairs.csv`; ops log sheet `company_combining` (plus a Markdown copy in `private/` for run INS0001); AI pairs through `pipeline.py pairs`. 191 tests pass (8 new, class `SplitCompanies`); demo uploads unchanged.
+- **Status:** FIXED (3.5.0)

@@ -1,7 +1,7 @@
 # Handoff: first shared run, institute INS0001
 
 Status: OPEN
-Written: 2026-12-07, updated 2026-12-08
+Written: 2026-12-07, updated 2026-12-08 (F04 built)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Real paths, run folder and names: `private/jcet_run_paths.md` (git-ignored). This file is masked.
 
@@ -38,17 +38,15 @@ pass 2, report, commit master.
       `Unknown` line (25 alumni). AI answers to confirm: 3,061.
 - [x] Run suggestions: S-1 `applied` (as F01); S-2 `open`, noted as F04.
 - [x] Committed (two commits, not pushed): F01 tool change; master + logs + this file.
+- [x] F04 built: skill 3.5.0, D88, P68. New `master/company_pairs.csv` (21 lists), `company_pair` question, `pipeline.py pairs`
+      (AI pairs), merge / different answers with undo, ops log sheet `company_combining`. 191 tests pass (step-16 harness);
+      demo uploads unchanged; skill-creator eval step-16 iteration-1: new 10/10, old 7/10. Committed.
 
 ## 4. Next (in order)
 
-1. Build F04 via skill-creator (D78), one CHANGELOG line, tests via `step-15/run_tests.py` style harness
-   (the live master holds real data; tests must use the committed-before-run master, see Do NOT assume).
-   Parts: initials + starts/ends-with checks in `CompanyResolver.resolve` (`scripts/clean.py` about line 280,
-   ask only, never merge); AI pair review after pass 1 (proposals, person decides); a "same company" answer
-   that merges two companies already in master (aliases repointed, duplicate row removed, logged); the
-   merge report table (raw spelling, final company, rows, why, decided by).
-2. Rerun pass 1 on the same run folder. Vivek answers the 3 pairs and any AI-proposed pairs.
-3. Produce the company-combining report for all combining in this run (`private/`, real names). He validates;
+1. (Done: F04 built and committed.)
+2. Vivek calls the skill to rerun pass 1 on the same run folder. Vivek answers the 3 pairs and any AI-proposed pairs.
+3. Produce the company-combining report from the ops log sheet `company_combining`, Markdown copy in `private/` (real names). He validates;
    corrections go through the same answers.
 4. Pass 2 again (on his OK), report (SKILL.md step 5). Mark S-2 applied.
 5. Commit master on his yes.
@@ -75,7 +73,7 @@ pass 2, report, commit master.
 
 - The upload in the output folder is NOT final: TCS / LTI / JP Morgan are each still split in two.
 - `python -m unittest` from the repo root now gives 7 failures and 1 error: the tests copy the live master, which holds this
-  run's real data. Use the step-15 harness (committed master from before the run) until the tests stop
+  run's real data. Use the step-16 harness (`skills/raw-data-cleanup-workspace/step-16/run_tests.py`) (committed master from before the run) until the tests stop
   copying the live master. That fix is a candidate suggestion, not agreed.
 - `decide.py held --decision unknown` prints `SAVED ... -> (blank)`: the decision is right (value Unknown in
   the upload), only the message misleads. Not fixed, not agreed.

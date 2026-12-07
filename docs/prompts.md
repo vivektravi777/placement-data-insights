@@ -771,3 +771,25 @@ Out inside the case study, there is a issue list . Is the same issue list file i
 ```
 
 **Result:** Neither the skill nor any test uses the audit or the case study. The two issue lists are one report in two versions (masked in git, real names in `private/`). Both kept. `audit/` moved into `case-study/` and labelled as Part 1 evidence (D65). The audit was not rerun.
+
+## P45 - 2026-12-06 - Real run of the assignment files
+
+```text
+/raw-data-cleanup This is the raw input I found from that institute. So I want to you have to understand this both files, and I need to get it a proper clear structure. Then if you have any doubt about this data, you have to ask me. Then if you find any issues in the skill or that process, you should not edit it silently. You should have to ask me, get a clarity before editing.
+```
+
+(Files: the 5-year placement workbook and the alumni CSV, both in his Downloads folder.)
+
+Sitting answers (popups, abridged): signer = the ops person name he gave; institute "Univariety Test Institute"; private run. Heading rows and column meanings as suggested; pay unit LPA. Duplicate UUID: "Reject and log in the out put file" -> only the broken copy. Cell with two companies: split into 2 rows. EE/ECE: "Google research ... if it's not clear, then ask me" -> then "Leave branch blank". Sector and role:
+
+```text
+Decide all the remaining sector and role items yourself and add them straight to the master files, no AI tags. Only ask me about the ones you really can't decide, and I'll fix any mistakes in a later run. Don't change any roles or anything in the skill, so you take these sample files and countine with that processing.
+```
+
+Then, after the cost was shown: "B. Sign as [ops person], no review". Unclear companies:
+
+```text
+Okay, this is sample data, so some companies may be dummy names. It should not be an original company, so that's fine. Take it like that one, so keep it in the master. Some of them are created for the dummy data, so keep it in the master to not block this action because of this names. If there are any critical blockers, let me know. In the company names, completely immature names or something, you can flag.
+```
+
+**Result:** Pass 2 done, every `row_balance` line OK. Placements 4,004 rows in, 4,004 out plus 1 split row, 1 kept out; alumni 2,155 in, 2,154 out, 1 kept out. Outputs and the private master copy sit in the input folder's `output/`, outside the repo. Suggestion S-1 logged (tool should suggest sector and role); no skill file edited (D66, D67).

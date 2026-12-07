@@ -990,3 +990,66 @@ One thing I want to ask you, like, why this company master files are still empty
 ```
 
 Claude checked the 23 branch rows against AICTE names and proposed merges per pair (D82). Popups: "Keep separate (Rec.)" for the Computer Science alias (a B.Sc course too); "Fill via rerun (Rec.)" for the companies master (D83). Built as 3.3.4, data only.
+
+## P60 - 2026-12-07 - Skill fixer log while running the skill
+
+```text
+I am running the skill. While running the skill, for clearing the data of raw data to clear data, I found some issues. I want you to keep a log of all things I need to fix.
+
+Right now, you don't need to fix any skill. You keep a simple document of skill fixer in the name of and inside the Docker. I will tell you: your responsibility is to understand the issue, clarify the reasons, get the final road course, and keep a log.
+
+Once the skill fully and completely runs, and once the ongoing skill list is completed, we will freeze the skills. Understand the scope.
+```
+
+Popups: "docs/skill-fixer.md (Recommended)"; "Table + detail (Recommended)"; "Masked + private copy (Recommended)". Created `docs/skill-fixer.md` (masked) and `private/skill-fixer-evidence.md` (real values, ignored). No skill changes.
+
+## P61 - 2026-12-07 - Skill fixer F01: blank year, company, course kept as nil
+
+```text
+The 25 alumni rows with batch '#VALUE!' can't be kept with a blank year (year is required; pass 2 stops on a blank). Which way? So in these conditions, like if any batch here are missing or course names are missing, any company names are missing. In these conditions, what I want to do, I want to keep it in nil. I don't want to completely delete that row. So it should be sitting. Should have to ask to user. Uh, there is a null or empty columns are there. What to need to do? So there should be an option for remove, mark as a nil. So such options should be there. Right now, I don't know that options are there or not. So if it's not there, we need to keep us. So for that, what is the change we need to do? Tell me, what did you understand?
+```
+
+Logged as F01 in `docs/skill-fixer.md` (CAUSE FOUND). No skill changes.
+
+Popups: nil = "Yes, use Unknown (Recommended)"; scope, his words: "For all the cases, it needs to ask and confirm with that user. It's a part of the setting, so the user will decide what to do with that one. Everywhere, the nil marking option should be there. It should not be only for removal. So, will it make any conflict? Let me know." Follow-up popups: "Yes, blank values only (Recommended)"; "Own 'Unknown year' line (Recommended)". F01 -> FIX AGREED.
+
+## P62 - 2026-12-07 - Skill fixer F02: show source file in every sitting question
+
+```text
+Approve all my other branch/degree proposals in the table, B.Tech for the 8 missing-degree branches, and Unknown branch for MBA/BBA/B.Des/M.Des? If they are asking questions like that one, if there are multiple files are inputted, as a user, I'm not able to understand from which file they are getting this conflict. So each question should have to be show that file name from where this doubt is coming. Then only user can easily validate and tell that answer. So that is the important thing. So this need to be fixed. What is the concept?
+```
+
+Popup, his words: "File name, sheet name, and, if it's required, row number also, based on the context". Logged as F02 (FIX AGREED). No skill changes.
+
+## P63 - 2026-12-07 - Skill fixer F03: standard degree and branch masters
+
+```text
+In the master files, actually each courses and branches and degrees need to standardize. So for example, what all things will coming under the beta, what all things comes coming BCA, all other degrees need to be standardized in the master. So it should not be any guesswork anytime, so I can easily follow up. So if there any new course comes, it we should have to ask to the user like, is it a which degree under which degree it will come. So it will be BTech or others like that one. Need to ask and get a clarity if it's a new thing. Same then. So this structure I want to check, is it properly set up in the masters or not. Otherwise, there is no point of masters. So masters logic is like keep a standardization for everything.
+```
+
+Popups: "A. Standard + spellings + link (Recommended)"; "Ask the person (Recommended)". Logged as F03 (FIX AGREED). No skill changes.
+
+## P64 - 2026-12-07 - Skill fixer F03: degree and branch must match
+
+```text
+The degrees and branches have to match, actually. Understand beta case: ECE (Electronic and Communication Engineering) is a beta. Computer Science is a BCA course, but computer engineering is a B.Tech course. In this example I shared, similarly, this mapping should have to be there. The master, then, only it will be useful for that everywhere. I'm on the right page or
+```
+
+Popup on Computer Science, his words: "This is one example only. I am telling the concept. You need to do deep research and understand what branches and courses are available. Right now, we don't have in-house data, so you need to create proper data for this. Only master will get a proper update, but it's kept as here. Let's do that first runna, then let's see if it's required to do the editing of the skill or not. In such a way, you record in that fix log." Group-source popup skipped. F03 updated: data first, code changes judged after.
+Timing popup: "After the run (Recommended)".
+
+## P65 - 2026-12-07 - First shared run of the skill on an institute's real files
+
+```text
+@"<input folder>\Task_A_Alumni_Data (2).csv" @"<input folder>\Task_A_Raw_Placement_Data_5_Years (2).xlsx"
+/raw-data-cleanup So these are the raw input files from I got it from my institute. So you have to read properly, and if you have any doubt, ask me and get a clarity and structure it properly for get ready for upload.
+```
+
+Folder and institute name masked (real ones in `private/jcet_run_paths.md`). Free-text popup answers, his words:
+"same name uuid = one alumnus" (UUID column); "Keep Nill" and "the batch Coolum keep "Nill"" (25 alumni rows with batch `#VALUE!`; logged as S-1, same as F01);
+"Not clear what you are asking. Show me that." (follow-up items; re-shown one row each);
+"I'm not clear what it is, give example to understand" (sector / role / seniority approach; re-shown with real examples).
+Other popups: "Don't use it" (earlier private master); EE "Electrical Engineering"; ECE "Electronics & Communication"; MCA rows "Remove the 2 rows";
+group companies "Mix (Recommended)"; value items "C. Split (Recommended)"; engineer-type titles "Unknown (Recommended)"; manager-type "Management (Recommended)";
+EQ-type sector correction "All, EQ = Software Prod (Rec.)"; all other groups "Approve all"; finish "A. Apply S-1, fresh thread (Rec.)".
+Handoff: `.handoffs/first-shared-run-ins0001.md`.

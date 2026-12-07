@@ -357,6 +357,7 @@ class Master:
         for r in self.t["company_aliases"]:
             if r["company_id"] == drop:
                 r["company_id"] = keep
+                self.company_by_alias[r["alias"]] = keep    # the lookup follows: a rename to drop's name is allowed (3.5.1)
         if k["sector_decided"] != "yes" and d["sector_decided"] == "yes":
             for col in ("sector", "sector_decided", "employer_type", "decided_by", "verified", "note"):
                 k[col] = d[col]

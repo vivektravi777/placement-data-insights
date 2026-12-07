@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.5.0 (history in `CHANGELOG.md`).
+Version 3.5.1 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.

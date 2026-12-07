@@ -2903,6 +2903,18 @@ class SplitCompanies(Base):
         res = self.again()
         self.assertEqual({p["company_name"] for p in res.placements}, {"JK Bank Group"})
 
+    def test_a_merge_may_keep_one_id_under_the_other_companys_name(self):
+        # 3.5.1: a hub ("QRS") kept under the name of the company it absorbs, then another pair folded into it
+        qrs, full, prefix = self.known("QRS", "Quantum Ridge Systems", "QRSolutions")
+        res = self.start([self.write("p.csv", self.HEAD + self.rows("QRS", "Quantum Ridge Systems", "QRSolutions"))])
+        pairs = {tuple(sorted((i["store"]["a"], i["store"]["b"]))): i for i in self.items(res, "company_pair")}
+        self.decide(pairs[tuple(sorted((qrs, full)))], "changed", "%s|Quantum Ridge Systems" % qrs)
+        self.decide(pairs[tuple(sorted((qrs, prefix)))], "changed", qrs)
+        m = Master(self.master)
+        self.assertEqual((m.company[qrs]["company"], full in m.company, prefix in m.company), ("Quantum Ridge Systems", False, False))
+        res = self.again()
+        self.assertEqual({p["company_id"] for p in res.placements}, {qrs})
+
     def test_different_is_never_asked_again_and_old_checks_are_left_alone(self):
         self.known("KMT", "KMTVerdant", "Vantorix", "Vantorix Technology Solutions")
         res = self.start([self.write("p.csv", self.HEAD + self.rows(

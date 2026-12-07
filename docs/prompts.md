@@ -1083,3 +1083,24 @@ continue the handoff first-shared-run-ins0001
 ```
 
 Popups: readback "Go: build F04 (Recommended)"; pair answers "New company_pairs.csv (Recommended)"; report "Ops log sheet + private MD (Recommended)"; AI pairs "New 'pairs' command (Recommended)". Built as raw-data-cleanup 3.5.0 (D88). Next-step popup: "Eval loop first (Recommended)"; eval (skill-creator, step-16 iteration-1): new 10/10, old 7/10 (eval 2 not discriminating). Commit popup: "Commit 3.5.0 (Recommended)".
+
+## P69 - 2026-12-08 - Why rerun; pass 1 with 3.5.0 on run INS0001
+
+```text
+why you are not runing what will hapen if its run?
+```
+
+Popup answer (typed): "Why are we running this skill again? What is the raw input file? Why do we have to run this skill again now?" Then "Run it now (Recommended)". Pass 1 raised 49 company_pair questions (14 same, 2 unsure, 33 look-alikes by Claude's reading; real names in `private/f04_pairs_ins0001.md`). Popups: "Take my grouping (Recommended)"; "Log S-3 (Recommended)" (look-alike noise, no change now); both unsure pairs "Different (Recommended)". Vivek runs the decide commands himself.
+
+## P70 - 2026-12-08 - Run it yourself; merge rename bug fixed (3.5.1)
+
+```text
+done
+```
+
+```text
+you do this run your self
+```
+
+Claude did not sign the pair answers as Vivek (his ruling: only a person signs non sector / role / seniority items). His script run: command 1 saved 9 merges; command 2 (CITI kept as Citigroup) refused by a bug, nothing saved. Popup: "A. Fix it, 3.5.1 (Recommended)". Fix: the spelling lookup follows moved spellings during a merge; new test fails on 3.5.0, 192 tests pass.
+

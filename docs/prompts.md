@@ -793,3 +793,164 @@ Okay, this is sample data, so some companies may be dummy names. It should not b
 ```
 
 **Result:** Pass 2 done, every `row_balance` line OK. Placements 4,004 rows in, 4,004 out plus 1 split row, 1 kept out; alumni 2,155 in, 2,154 out, 1 kept out. Outputs and the private master copy sit in the input folder's `output/`, outside the repo. Suggestion S-1 logged (tool should suggest sector and role); no skill file edited (D66, D67).
+
+## P46 - 2026-12-07 - Skill fixes after the first run: analysis and plan
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "I'll give my own list". Then:
+
+```text
+Read-only analysis first. Do not change any code, master file or doc yet . These are the issues I found and my expectations I mentioned here. So you go through this completely, both match with our expectations and what is the current structuring, and let me know what all things need to fix. If you have any doubt, ask me, get a clarity, then only start execution.
+```
+
+Attached: his list of 30 issues from run INS0001-20261206T2358 with ground rules (every root cause needs evidence; Confirmed or Likely; DECIDED items get impact and risk only) and the target output (2 files per run; upload = placements_clean, alumni_clean, company_summary, batch_summary; no institute_id; company_name and sector on rows; short stable placement_id; drop is_founder for role_family Founder; no blank required field; Title Case values; honest decided_by). Company names in the list are masked here as [Company A], [Company B] ...; the full text is kept in the session transcript only.
+
+Popup answers (verbatim, company names masked):
+
+- Master: "Let's keep that repo updated. The repo skill master gets updated. ... I don't want to keep it private. It should be in that Git only. ... if another user is giving another file in that company, there are already existing companies. It will be easily validated ... If there are any new companies coming, there will be sitting with the user, like, "Is that a real name or not?" ... this user will confirm, "Yeah, this company is right." Then you have to keep it in the master. Next time, that company will be considered as a verified company."
+- Not known: "Actually, ECE is Electronics and Communication Engineering ... If you are not able to understand, you have to ask the user to sit. If the user also doesn't know, there should be an option to reject ... In that blank area, you can give an unknown or nil value. Whatever the user uploads should be added in the master ... If your confidence is less, you have to show your suggestions. ... there should be one more option: if the user wants to remove that row ... That should be based on that user setting."
+- placement_id: "Raw cell values (Recommended)". Signer: "AI suggests, person confirms (Recommended)".
+- Seeding the master: "This is already saved in that last runs output folder, right? ... You take it from there. Otherwise, you do what is the best suggestion."
+- Working files: "... keep it in the output folder- Keep one more folder called the institute name ... We will show two files: ops file, output: upload-ready file. Then one more folder for these working files." Then: "Approve (Recommended)".
+- Two companies in one cell: "... mostly happening for the candidate who got two offers from two companies. One thing we are missing in that column is the type of placement ... P, PPO ... sometimes two company names will be there in one cell, but only one LPA ... Only the user can take a decision on this one ... drop one company ... Otherwise, we need to provide one more column ... how many candidates got double offers". Then: "Approve as described (Recommended)".
+- Offer type default: "... If it's already there, giving anything in that raw data, we will use it. If it's not there, what should be the default ..." Then: "Placement (Recommended)".
+- Founder: "... founder, co-founder, and owner are all helpful for giving an insight: how many of them are self-employed ... Product owner or kind of employee ..." Then: "Approve (Recommended)".
+- Seniority: "We need to consider every time by the user, or can we take a call by the master? Based on that title and as per the market standards". Then: "Person confirms once (Recommended)".
+- Plan: "Review the plan completely and from your finding for the tool fix from the last test run and my list and ensure everything covered and made a plan for a proper sequence execution without any breakage." Then approved.
+
+**Result:** Read-only analysis of all 30 issues with evidence (code, docs, run files). Fix plan of 15 ordered steps approved; nothing built yet. Rulings recorded in `.handoffs/skill-fixes-after-first-run.md`; decisions D68+ to be written in the docs step.
+
+## P47 - 2026-12-07 - Skill fixes: build starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Go: Step 1 now (Recommended)". Then, while work started:
+
+```text
+use skill /skill-creator:skill-creator for any skill updates
+```
+
+Popup answers: method "Fit by step type (Recommended)" (code-only steps: snapshot of the old skill + old-vs-new output compare on `samples/` + tests; steps that change SKILL.md (7, 10, 13): full skill-creator loop with test prompts, agent runs and the viewer); workspace "skills/…-workspace, ignored (Recommended)".
+
+Later popup answers in this session: after step 1, "Step 2 now (Recommended)"; after step 2, SKILL.md "Fix 2 lines now (Recommended)" (folder paths only, full SKILL.md rewrite stays in step 13) and "Step 3 now (Recommended)".
+
+Step 3 popup: offer_type labels "Short: Placement / PPO (Recommended)" (P, P&I = Placement; PPO, I+PPO = PPO; no tag = Placement).
+
+## P48 - 2026-12-07 - Skill fixes: step 4 starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Start step 4 (Recommended)".
+
+Step 4 popup answers: placement_id repeats "First bare, repeats -02 (Recommended)"; company_summary column "Rename to company_name (Recommended)"; Title Case "Every coded value (Recommended)" (Yes/No, employer_type, degree_level, recruiter_status incl. One Time, stayed_note).
+
+## P49 - 2026-12-07 - Skill fixes: step 5 starts
+
+```text
+Start step 5
+```
+
+Step 5 popup answers: stale founder docs "Fix lines now (Recommended)"; next "Step 6 here (Recommended)".
+
+After step 6 popup: "Commit, then hand off (Recommended)". Vivek commits; next thread starts at step 7.
+
+## P50 - 2026-12-07 - Skill fixes: step 7 starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Go: start step 7 (Recommended)".
+
+Step 7 popup answers: remove rows "Blocking items only (Recommended)" (branch, degree, offer tag, year; sector and role get Unknown only); bad alumni batch "Held row each (Recommended)"; blank required field, his words:
+
+```text
+If the similar branches have the degree in there anywhere else, can we use the same degree for this branch also? No, but if it's already there, can we set a rule like that one? Did you understand what I meant?
+```
+
+Follow-up popup, his words: "Suggest, person confirms  and update to master so next time it will pick automatically right?" -> one question per gap, suggestion borrowed from the same branch (or degree) elsewhere when it pairs with exactly one value; the answer is saved for the institute and filled by the master on later runs.
+
+After step 7 popup: "Review, commit, hand off (Recommended)". Vivek commits; next thread starts at step 8.
+
+## P51 - 2026-12-07 - Skill fixes: step 8 starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Start step 8 (Recommended)". Step 8 (3.0.0): two companies in one cell stay one row; held-row answers keep=a / keep=b / keep=both / removed; a split answer (`||`) is refused (ruling P45, "row 65 one row, not split"); batch_summary + students_with_two_offers.
+
+Step 8 done (3.0.0, 152 tests OK). After step 8 popup: "Step 9 here".
+
+Step 9 popup answers: place words "Seeded place list (Recommended)" (new master/place_words.csv, generic countries and Indian cities); held reach "Same file and sheet (Recommended)". Step 9 (3.1.0): name-inside-name review item, one_company question, grouped held answers, short_form and placement_with_note answers, placeholder company logged.
+
+## P52 - 2026-12-07 - Skill fixes: step 10 starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Start step 10 (Recommended)".
+
+Step 10 popup answers: seniority question "No level today (Recommended)" (only titles the keyword rules leave blank); AI-decided values "Used + confirm list (Recommended)" (in the upload, listed as not verified, non-blocking, until a person approves); `--suggest-from` "Value answers (Recommended)" (sector, role, seniority, degree, branch); suggestion priority "Rule > propose > master (Recommended)".
+
+Mid-step 10, his words:
+
+```text
+For that approval of that script, no need to ask, you take that approval.
+```
+
+Read as: no stop for his OK on each script change inside step 10; build it through and report. Step 10 done (3.2.0, 167 tests OK).
+
+After step 10 popup: "Commit, then hand off (Recommended)". Vivek commits; next thread starts at step 11.
+
+## P53 - 2026-12-07 - Skill fixes: step 11 starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Start step 11 (Recommended)". Step 11: column-word fallback when exactly one column matches, heading row found when it is all text and the rows under it fit, heading question keyed by layout.
+
+Step 11 done (3.3.0, 174 tests OK). Sample layout questions 8 -> 4.
+
+## P54 - 2026-12-07 - Skill fixes: step 12 starts
+
+After step 11 popup: "Start step 12 here (Recommended)". Step 12: trailing empty rows reported on their own line, apart from blank rows inside the data.
+
+Step 12 done (3.3.1, 177 tests OK). Upload unchanged; run_summary gains a Trailing empty rows line per sheet.
+
+After step 12 popup: "Commit, then hand off (Recommended)". Vivek commits; next thread starts at step 13.
+
+## P55 - 2026-12-07 - Skill fixes: step 13 (docs) starts
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Start step 13 (Recommended)". Step 13: SKILL.md rewrite (through skill-creator), references/answers.md, design.md, decisions D68+, CLAUDE.md lines.
+
+Step 13 done (3.3.2, docs only, 177 tests OK). Also updated: docs/output_structure.md upload sheets (stale since 2.0.0). Skill-creator iteration-1: new 18/18 vs old 14/18.
+
+After step 13 popup: "Commit, then new thread (Recommended)". Vivek commits; next thread starts at step 14 (verify by a fresh agent).
+
+## P56 - 2026-12-07 - Next steps; what the workspace folder is for
+
+```text
+what are next steps. Then I want to know what is the purpose of raw data cleanup workspace inside the skill.
+```
+
+Workspace popup, his words: "i will decide when need to delete later". The folder stays; nothing is deleted until he says.
+
+## P57 - 2026-12-07 - Commit and push steps 0-13
+
+```text
+commit it and push
+```

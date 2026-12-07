@@ -54,7 +54,7 @@ class Run:
         it = {"queue_id": qid, "table": "", "source_file": "", "source_sheet": "", "field": field,
               "raw_value": "", "rows_affected": 0, "blocks_rows": "yes", "suggestion": "",
               "suggestion_reason": "", "suggested_by": "rule", "confidence": "low", "samples": "",
-              "options": "", "ai_may_decide": "no", "store": {}}
+              "options": "", "ai_may_decide": "no", "confirm": "no", "store": {}}
         it.update(kw)
         if not it["suggestion"]:
             it["suggested_by"] = ""        # nothing was suggested; the skill's AI may suggest in the sitting
@@ -255,6 +255,60 @@ def lookup_field(run, table, label):
     return None
 
 
+def word_fields(run, table, label):
+    """Fields named by column words in a heading no alias knows (master/column_words.csv): the lower cell's
+    words first, then the joined text, then the upper cell. Never used to find a heading row among data
+    rows: a value like "Program Manager" holds a column word too."""
+    parts = [p.strip() for p in str(label).split(" > ")] if label is not None else []
+    for t in ([parts[-1], label, parts[0]] if len(parts) > 1 else [label]):
+        fs = run.master.column_word_fields(table, norm(t))
+        if fs:
+            return fs
+    return set()
+
+
+def fits_field(field, vals):
+    """Do most values (80%) look like what this field holds? Blank cells are not counted."""
+    if not vals or field in ("record_id", "unused"):
+        return True
+    if field in ("year", "batch"):
+        ok = [v for v in vals if two_year(v) or one_year(v)]
+    elif field == "pay":
+        ok = [v for v in vals if first_number(v) is not None]
+    else:
+        ok = [v for v in vals if not numeric_like(v)]
+    return len(ok) >= 0.8 * len(vals)
+
+
+def plain_heading(run, table, grid, c):
+    """The first row with two or more cells is the heading row without a question when every cell is
+    distinct text, a column of numbers sits under a text heading, and every column whose heading names a
+    field (alias or column word) holds values that fit it. Rows above it may hold one title cell each."""
+    r, nrows = c[0], c[1]
+    if nrows != 1 or any(len(filled(grid[i])) > 1 for i in range(r)):
+        return False
+    cells = filled(grid[r])
+    if len(cells) < 2 or any(numeric_like(v) for v in cells) or len({norm(v) for v in cells}) < len(cells):
+        return False
+    below = [row for row in grid[r + 1:] if filled(row)][:20]
+    if not below:
+        return False
+    numbers_under_text = False
+    for i, head in enumerate(grid[r]):
+        if head is None:
+            continue
+        vals = [row[i] for row in below if i < len(row) and row[i] is not None]
+        if any(norm(v) == norm(head) for v in vals):
+            return False        # the "heading" text comes again under it: the row is data
+        if vals and sum(1 for v in vals if numeric_like(v)) >= 0.8 * len(vals):
+            numbers_under_text = True
+        f = lookup_field(run, table, head)
+        fs = {f} if f else word_fields(run, table, head)
+        if len(fs) == 1 and not fits_field(next(iter(fs)), vals):
+            return False
+    return numbers_under_text
+
+
 def known_fields(run, table, labels):
     out = set()
     for l in labels:
@@ -372,14 +426,18 @@ def find_tables(run, table, file, sheet, grid):
         headers.append((forced, 1, [tidy(v) if v is not None else None for v in grid[forced]], 0))
         cands = [c for c in cands if c[0] > forced]
     asked = forced is None and any(data_below(c) for c in unsure)
+    where = "%s / %s" % (file, sheet.name)
     for c in cands:
         if asked:
             break               # the heading row is a person's call: no table is read from this sheet yet
-        if strong(c[2]) and data_below(c):
+        by_shape = not headers and not strong(c[2]) and plain_heading(run, table, grid, c)
+        if (strong(c[2]) or by_shape) and data_below(c):
             if headers and [norm(x) for x in headers[-1][2]] == [norm(x) for x in c[2]]:
                 continue                      # the same header again: a repeat inside the data
             headers.append(c)
-    where = "%s / %s" % (file, sheet.name)
+            if by_shape:
+                run.note("Sheets", "Heading row by shape", where,
+                         "Row %d: every cell is text, numbers sit under it and known fields fit their values" % (c[0] + 1))
 
     if not headers:
         # candidates in the first rows; if there are none there, look further down rather than skip the sheet
@@ -406,7 +464,10 @@ def find_tables(run, table, file, sheet, grid):
             if c[1] == 2:
                 offer.append((c[0], 1, [tidy(v) if v is not None else None for v in grid[c[0]]],
                               len(known_fields(run, table, grid[c[0]]))))
-        run.item("header_row", [table, file, sheet.name], table=table, source_file=file, source_sheet=sheet.name,
+        # keyed by layout, not by sheet: sheets that offer the same rows with the same headings share one
+        # question, and the answer is saved for each of them
+        layout = ["%s=%s" % (row_name(c), header_sig(table, c[2])) for c in offer]
+        qid = run.item("header_row", [table] + layout, table=table, source_file=file, source_sheet=sheet.name,
                  raw_value="Which row is the heading row?",
                  rows_affected=len([x for x in grid if filled(x)]),
                  suggestion=row_name(best),
@@ -418,7 +479,18 @@ def find_tables(run, table, file, sheet, grid):
                  samples=" || ".join("%s: %s" % (row_name(c), " | ".join(str(v) for v in c[2] if v is not None)) for c in offer),
                  options=" / ".join(row_name(c) for c in offer) + " / any other row number / skip (not data)",
                  store={"kind": "header_row", "table": table, "skip_key": skip_key, "row_key": row_key, "max_row": len(grid),
-                        "rows": {row_name(c).split(" ")[1]: short_hash("hdr", table, header_sig(table, c[2])) for c in offer}})
+                        "rows": {row_name(c).split(" ")[1]: short_hash("hdr", table, header_sig(table, c[2])) for c in offer},
+                        "skip_keys": [skip_key], "row_keys": [row_key], "sheets": [[file, sheet.name]]})
+        st = next(i for i in run.items if i["queue_id"] == qid)["store"]
+        if [file, sheet.name] not in st["sheets"]:          # a further sheet with the same layout
+            st["sheets"].append([file, sheet.name])
+            st["row_keys"].append(row_key)
+            if skip_key not in st["skip_keys"]:
+                st["skip_keys"].append(skip_key)
+            st["max_row"] = max(st["max_row"], len(grid))
+            it = next(i for i in run.items if i["queue_id"] == qid)
+            it["raw_value"] = "Which row is the heading row? Same layout on %d sheets: %s" % (
+                len(st["sheets"]), ", ".join(s for _, s in st["sheets"]))
         run.mapping.append({"source_file": file, "source_sheet": sheet.name, "table_no": 1, "header_row": "",
                             "raw_header": "(heading row not decided)", "standard_field": "", "decided_by": "pending", "note": ""})
         return []
@@ -431,7 +503,7 @@ def find_tables(run, table, file, sheet, grid):
             if ans in ("first", "second"):
                 headers.remove(b if ans == "first" else a)
                 break
-            run.item("header_row", [table, file, sheet.name, "tie"], table=table, source_file=file, source_sheet=sheet.name,
+            run.item("header_row", [table, "tie", header_sig(table, a[2]), header_sig(table, b[2])], table=table, source_file=file, source_sheet=sheet.name,
                      raw_value="Two rows both look like the heading row", suggestion="row %d" % (a[0] + 1),
                      suggestion_reason="Both match known field names; the first is listed first", confidence="medium",
                      samples=" || ".join("row %d: %s" % (c[0] + 1, " | ".join(str(v) for v in c[2] if v is not None)) for c in (a, b)),
@@ -504,14 +576,16 @@ def classify_rows(run, grid, t, cols, company_cols=()):
     footer_words = run.master.placeholders.get("footer_word", set())
     head_norm = [norm(t["labels"][c]) for c in cols]
     lower_norm = [norm(grid[t["start"] - 1][c]) for c in cols]
-    counts = {"blank": 0, "repeated_header": [], "footer": []}
+    counts = {"blank": 0, "trailing": 0, "repeated_header": [], "footer": []}
     live = []       # (row, starts with a footer word, clearly not a record)
+    last = None     # the table's last row with anything in it
     for r in range(t["start"], t["end"]):
         vals = [grid[r][c] for c in cols]
         f = filled(vals)
         if not f:
             counts["blank"] += 1
             continue
+        last = r
         vn = [norm(v) for v in vals]
         if vn == head_norm or vn == lower_norm:
             counts["repeated_header"].append(r + 1)
@@ -553,6 +627,11 @@ def classify_rows(run, grid, t, cols, company_cols=()):
             data.append((r, tail or clear or exact_word))
     data.reverse()
     counts["footer"].sort()
+    # empty rows after the last filled row (a csv's ",,,," lines, a sheet's formatted but empty tail) are
+    # reported apart: they hold nothing, unlike a blank row between records
+    counts["trailing"] = t["end"] - (last + 1 if last is not None else t["start"])
+    counts["blank"] -= counts["trailing"]
+    counts["last_row"] = last + 1 if last is not None else None
     return data, counts
 
 
@@ -613,8 +692,6 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
     m = run.master
     labels = t["labels"]
     sig = header_sig(table, [labels[c] for c in cols])
-    data, counts = classify_rows(run, grid, t, cols,
-                                 [c for c in cols if lookup_field(run, table, labels[c]) == "company"])
     profiles = m.layouts_for(run.inst, table)
     profile = next((p for p in profiles if p["header_signature"] == sig), None)
     known_before = (table, sig) in run.layouts_at_start    # saved before this run began
@@ -638,7 +715,19 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
             how = "AI plus person"
         else:
             how = "alias"
-        col[c] = {"label": labels[c], "alias": alias, "field": field, "how": how, "note": ""}
+        col[c] = {"label": labels[c], "alias": alias, "field": field, "how": how, "note": "", "words": set()}
+    # ---- column words: a heading no alias knows ("Name of Recruiting Organisation") takes the one field its
+    # words name, only when no other column claims that field. Anything less clear is asked, with the words as a hint
+    for c in cols:
+        if not col[c]["field"]:
+            col[c]["words"] = word_fields(run, table, labels[c])
+    for c in cols:
+        ws = col[c]["words"]
+        if len(ws) == 1:
+            f = next(iter(ws))
+            if not any(d != c and (col[d]["field"] == f or f in col[d]["words"]) for d in cols):
+                col[c].update(field=f, how="column word", note="heading word names '%s'" % f)
+    data, counts = classify_rows(run, grid, t, cols, [c for c in cols if col[c]["field"] == "company"])
 
     def values(c):
         return [grid[r][c] for r, _ in data]
@@ -708,6 +797,12 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
         if col[c]["field"] or c in waiting:
             continue
         sug, why, conf = suggest_field(table, labels[c], values(c))
+        ws = sorted(col[c]["words"])
+        if len(ws) > 1:
+            why = "Heading words name more than one field (%s). %s" % (", ".join(ws), why)
+        elif ws:
+            claimed = [str(labels[d]) for d in cols if d != c and (col[d]["field"] == ws[0] or ws[0] in col[d]["words"])]
+            why = "A heading word names '%s', but so does %s. %s" % (ws[0], ", ".join(claimed), why)
         run.item("column_mapping", [table, col[c]["alias"]], table=table, source_file=file, source_sheet=sheet.name,
                  raw_value=str(labels[c]), rows_affected=len(data), suggestion=sug, suggestion_reason=why,
                  confidence=conf, samples=samples_of(values(c)),
@@ -737,6 +832,7 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
     settings = {"year_source": "", "pay_unit": "", "pay_range_rule": "", "shape": shape}
     refused = None
     year_fixed = None
+    removed = None          # the saved answer when a person removed the rows of a sheet with no year
     year_rule = ""
 
     if not pending:
@@ -813,6 +909,9 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
                 ans = m.answer(run.inst, key)
                 if ans and one_year(ans):
                     year_fixed, settings["year_source"] = one_year(ans), "asked"
+                elif m.removal(run.inst, "year_missing", key):
+                    # a person removed the rows of this sheet: each one is listed in held_rows as removed_by_person
+                    removed = m.removal(run.inst, "year_missing", key)
                 else:
                     run.item("year_missing", [file, sheet.name], table=table, source_file=file, source_sheet=sheet.name,
                              raw_value="No year column, and no year in the sheet name or file name", rows_affected=len(data),
@@ -933,9 +1032,11 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
     non_data = len(t["titles"]) + t["header_rows"] + len(counts["repeated_header"]) + len(counts["footer"])
     blank = counts["blank"] + t["blanks_above"]
     section = "Placements" if table == "placements" else "Alumni"
-    run.note(section, "Rows read", non_data + blank + len(data), where)
+    run.note(section, "Rows read", non_data + blank + counts["trailing"] + len(data), where)
     run.note(section, "Non-data rows", non_data, where + ": " + "; ".join(nd))
     run.note(section, "Blank rows", blank, where)
+    run.note(section, "Trailing empty rows", counts["trailing"],
+             where + (": after the last filled row %d; they hold nothing" % counts["last_row"] if counts["trailing"] else ""))
     run.note(section, "Data rows", len(data), where)
     stat = {"table": table, "where": where, "data_rows": len(data), "records": 0, "state": "mapped"}
     run.table_stats = getattr(run, "table_stats", [])
@@ -981,7 +1082,7 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
         # "src" names the table the row came from: the sheet, plus "(table 2)" for a second table on it
         return {"table": table, "file": file, "sheet": sheet.name, "src": where.partition(" / ")[2], "row": r + 1, "other": other,
                 "maybe_footer": flag, "pay_unit": settings["pay_unit"], "pay_range_rule": settings["pay_range_rule"],
-                "year_rule": year_rule, "make_id": make_ids}
+                "year_rule": year_rule, "make_id": make_ids, "removed": removed}
 
     def get(r, f):
         return grid[r][field_col[f]] if f in field_col else None

@@ -55,15 +55,19 @@ def demo_answer(item):
                 "ece": "Electronics and Communication Engineering|Engineering"}.get(raw)
         return ("changed", name, "Asha", "") if name else None
     if f == "degree":
-        return ("changed", "Integrated Dual Programme|bachelor|Engineering|integrated dual programme", "Asha", "")
+        return ("changed", "Integrated Dual Programme|Bachelor|Engineering|integrated dual programme", "Asha", "")
     if f == "role":
         if raw in ("Software Engineer", "Senior Software Engineer"):
             return ("changed", "%s|Software Engineering" % raw, "Asha", "")
         return ("left_blank", None, "Asha", "")
-    if f == "founder":
-        if raw == "Business":
-            return ("changed", "no", "Asha", "")
-        return ("changed", "no", "ai", "A staff role in the founder's office, not the founder")
+    if f == "seniority":
+        # a title no keyword rule places (fix plan step 10): the person gives the market level once
+        return ("changed", "Entry", "Asha", "") if raw == "Software Engineer" else ("unknown", None, "Asha", "")
+    if f == "missing_degree":
+        # the demo placements have only a branch column: the same branch is B.Tech elsewhere, or the person says so
+        return ("approved", None, "Asha", "") if item["suggestion"] else ("changed", "B.Tech", "Asha", "")
+    if f == "missing_branch":
+        return ("unknown", None, "Asha", "")
     if f == "sector":
         if raw == "Self":
             return ("changed", "not_a_company", "Asha", "")
@@ -80,22 +84,41 @@ def demo_held(h):
     if r == "out_of_scope":
         return ("approved", None)
     if r == "two_companies_in_cell":
-        return ("changed", "company=Acme Castings || company=Globex Engineering")
+        return ("changed", "keep=both")             # one row, two companies (ruling P45)
     if r == "company_missing":
         return ("rejected", None)
     if r == "pay_unreadable":
         return ("changed", "pay=7")
     if r == "duplicate_id_conflict":
         return ("rejected", None) if "Team Lead" in h["raw_values"] else None
+    if r == "batch_unreadable":
+        return ("removed", None)
     return None
 
 
 class Base(unittest.TestCase):
+    # Most tests are about one rule (a layout, a pay, a held row), and their small files give a branch and no
+    # degree. An earlier sitting for the test institute answered the gap questions, as a real institute's master
+    # would hold after its first run: a branch with no degree is B.Tech, a degree with no branch is Unknown.
+    # The demo runs and the gap tests start without these answers and go through the questions.
+    GAPS_ANSWERED_BEFORE = True
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="cleanup_test_")
         self.master = os.path.join(self.tmp, "master")
         shutil.copytree(os.path.join(SKILL, "master"), self.master)
-        self.inst = Master(self.master).add_institute("Demo Institute of Technology")
+        m = Master(self.master)
+        self.inst = m.add_institute("Demo Institute of Technology")
+        if self.GAPS_ANSWERED_BEFORE:
+            for b in [""] + sorted({r["branch"] for r in m.t["branches"]}):
+                m.t["layout_answers"].append({"institute_id": self.inst, "question_key": clean.gap_key("degree", b),
+                                              "question": "degree", "answer": "B.Tech", "decided_by": "Asha",
+                                              "decided_on": "2026-01-01"})
+            for d in sorted({r["degree"] for r in m.t["degrees"]}):
+                m.t["layout_answers"].append({"institute_id": self.inst, "question_key": clean.gap_key("branch", d),
+                                              "question": "branch", "answer": "Unknown", "decided_by": "Asha",
+                                              "decided_on": "2026-01-01"})
+            m.save("layout_answers")
         self.minute = 0
 
     def tearDown(self):
@@ -193,25 +216,24 @@ class LayoutSamples(Base):
         res = self.sit(res, held=None)
         self.assertEqual(res.pending_items, [i for i in res.pending_items if i["field"] == "branch"])
         self.assertEqual([i["raw_value"] for i in res.pending_items], ["robotics"])
-        got = {(r[3], r[4]) for r in res.placements}
+        got = {(r["degree"], r["branch"]) for r in res.placements}
         self.assertEqual(got, {("B.Tech", "Computer Science and Engineering"), ("B.Tech", "Mechanical Engineering"),
                                ("B.Tech", "Civil Engineering"), ("B.E.", "Information Technology")})
 
     def test_05_pay_in_rupees_and_per_month(self):
         res = self.start(["s05_pay_units.xlsx"])
-        # two headings are new to the tool ("Annual CTC (Rs. per annum)", "Salary per month"): asked once, as pay
-        asked = [i for i in res.pending_items if i["field"] == "column_mapping"]
-        self.assertEqual(sorted(i["raw_value"] for i in asked), ["Annual CTC (Rs. per annum)", "Salary per month"])
-        self.assertEqual({i["suggestion"] for i in asked}, {"pay"})
-        for i in asked:
-            self.decide(i, "approved")
-        res = self.again()
+        # two headings no alias knows ("Annual CTC (Rs. per annum)", "Salary per month"): each holds a pay word
+        # (ctc, salary) and is its sheet's only pay column, so it is read as pay without a question (step 11)
+        self.assertEqual([i for i in res.pending_items if i["field"] == "column_mapping"], [])
+        how = {r["raw_header"]: r["decided_by"] for r in res.run.mapping}
+        self.assertEqual(how["Annual CTC (Rs. per annum)"], "column word")
+        self.assertEqual(how["Salary per month"], "column word")
         # the sheet that states no unit holds only numbers of 100000 or more: rupees per year by the
         # fixed rule, so nothing is asked
         self.assertEqual([i for i in res.pending_items if i["field"] == "pay_unit"], [])
         by_year = {}
         for r in res.placements:
-            by_year.setdefault(r[2], set()).add(r[6])
+            by_year.setdefault(r["graduating_year"], set()).add(r["pay_lpa"])
         self.assertEqual(by_year[2023], {6.5, 4.8, 12})       # rupees per year / 100000
         self.assertEqual(by_year[2022], {5.4, 7.2, 4.56})     # rupees per month x 12 / 100000
         self.assertEqual(by_year[2021], {6.5, 7.2, 4.8})      # no unit stated: 650000 is 6.5 LPA
@@ -221,15 +243,13 @@ class LayoutSamples(Base):
     def test_06_year_only_in_sheet_name(self):
         res = self.start(["s06_year_in_sheet_name.xlsx"])
         self.assertEqual(self.layout_items(res), [])
-        self.assertEqual({r[2] for r in res.placements}, {2024})
+        self.assertEqual({r["graduating_year"] for r in res.placements}, {2024})
 
     def test_07_wide_one_column_per_year(self):
         res = self.start(["s07_wide_by_year.xlsx"])
-        # only one known heading ("Company"), so the heading row itself is asked first
-        self.assertEqual([i["field"] for i in self.layout_items(res)], ["header_row"])
-        self.assertEqual(res.pending_items[0]["suggestion"], "row 1")
-        self.decide(res.pending_items[0], "approved")
-        res = self.again()
+        # only one known heading ("Company"), but row 1 is plainly the heading: all text, numbers under it (step 11)
+        self.assertNotIn("header_row", self.fields(res))
+        self.assertIn("Heading row by shape", [x[1] for x in res.run.summary])
         shapes = [i for i in res.pending_items if i["field"] == "table_shape"]
         self.assertEqual(len(shapes), 1)
         self.assertEqual(shapes[0]["suggestion"], "wide_by_year_pay")
@@ -237,13 +257,11 @@ class LayoutSamples(Base):
         self.decide(shapes[0], "approved")
         res = self.sit(self.again(), held=None)
         self.assertEqual(self.layout_items(res), [])
-        self.assertEqual(sorted((r[2], r[6]) for r in res.placements),
+        self.assertEqual(sorted((r["graduating_year"], r["pay_lpa"]) for r in res.placements),
                          [(2022, 5.5), (2022, 9.5), (2023, 4.2), (2023, 6.5), (2024, 4.8), (2024, 7.25), (2024, 11.75)])
 
     def counts_sheet(self):
-        res = self.start(["s07b_wide_counts.xlsx"])
-        self.decide(res.pending_items[0], "approved")         # the heading row
-        res = self.again()
+        res = self.start(["s07b_wide_counts.xlsx"])           # row 1 is the heading by its shape: not asked
         shapes = [i for i in res.pending_items if i["field"] == "table_shape"]
         self.assertEqual(shapes[0]["suggestion"], "")         # the tool does not pick: a person does
         self.assertIn("wide_counts_expand", shapes[0]["options"])
@@ -265,19 +283,19 @@ class LayoutSamples(Base):
         res = self.sit(self.again(), held=None)
         self.assertEqual(res.run.refused, [])
         self.assertEqual(len(res.placements), 12 + 15 + 9 + 3 + 4)       # a cell of 12 is 12 students
-        self.assertEqual({r[6] for r in res.placements}, {None})         # no pay is invented
-        self.assertEqual(len({r[0] for r in res.placements}), 43)        # every record has its own ID
+        self.assertEqual({r["pay_lpa"] for r in res.placements}, {None})         # no pay is invented
+        self.assertEqual(len({r["placement_id"] for r in res.placements}), 43)        # every record has its own ID
         m = Master(self.master)
         placed = {}
         for r in res.placements:
-            k = (m.company[r[5]]["company"], r[2])
+            k = (m.company[r["company_id"]]["company"], r["graduating_year"])
             placed[k] = placed.get(k, 0) + 1
         self.assertEqual(placed[("Northwind Systems", 2022)], 12)
         self.assertEqual(placed[("Globex Engineering", 2023)], 4)
         self.assertNotIn(("Globex Engineering", 2024), placed)           # a blank cell is no students
-        batch = {b[1]: b for b in res.batches}
-        self.assertEqual(batch[2022][2], 15)                             # students_placed
-        self.assertIsNone(batch[2022][4])                                # no pay, so no median
+        batch = {b["graduating_year"]: b for b in res.batches}
+        self.assertEqual(batch[2022]["students_placed"], 15)                             # students_placed
+        self.assertIsNone(batch[2022]["pay_median"])                                # no pay, so no median
         self.assertIn("have no pay", self.notes(res))
 
     def test_07b_wide_counts_with_a_cell_that_is_not_a_count(self):
@@ -302,7 +320,7 @@ class LayoutSamples(Base):
         mp = self.mapping(res)
         self.assertEqual(mp["Remarks"]["standard_field"], "unused")
         self.assertEqual(mp["Remarks"]["decided_by"], "AI plus person")
-        others = [a[-1] for a in res.audit]
+        others = [a["other_columns"] for a in res.audit]
         self.assertTrue(any("Remarks=joined late" in o for o in others))
         self.assertTrue(all("Sr No=" in o for o in others))
 
@@ -354,7 +372,8 @@ class LayoutSamples(Base):
         self.assertEqual(res.placements, [])
         self.decide(items[0], "changed", "row 2")
         res = self.again()
-        self.assertEqual(sorted(i["raw_value"] for i in self.layout_items(res)), ["Amount", "Firm", "Stream Name"])
+        # "Stream Name" holds the column word "stream": the sheet's only branch column, read without a question
+        self.assertEqual(sorted(i["raw_value"] for i in self.layout_items(res)), ["Amount", "Firm"])
 
     def test_two_columns_for_one_field_are_asked(self):
         path = os.path.join(self.tmp, "both_2022-23.csv")
@@ -376,8 +395,8 @@ class MoreShapes(Base):
         res = self.start(["s14_old_excel.xls"])
         self.assertEqual(self.layout_items(res), [])
         self.assertEqual(self.mapping(res)["Company"]["header_row"], 3)
-        self.assertEqual(sorted(r[6] for r in res.placements), [4.2, 5, 6.5])
-        self.assertEqual({r[2] for r in res.placements}, {2023})
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [4.2, 5, 6.5])
+        self.assertEqual({r["graduating_year"] for r in res.placements}, {2023})
 
     def test_password_protected_workbook_is_refused(self):
         path = os.path.join(self.tmp, "locked.xlsx")
@@ -403,7 +422,7 @@ class MoreShapes(Base):
         self.assertIn("(table 2)", res.pending_items[0]["options"])
         self.decide(self.layout_items(res)[0], "changed", "keep_both")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [4.2, 6.5])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [4.2, 6.5])
         self.assertIn("2 tables found", self.notes(res))
 
     def test_companies_spread_across_columns(self):
@@ -416,7 +435,7 @@ class MoreShapes(Base):
         self.assertEqual([s["suggestion"] for s in shapes], ["wide_by_company"])
         self.assertEqual(res.placements, [])
         res = self.sit(res, held=None)
-        self.assertEqual(sorted(r[6] for r in res.placements), [5, 6.5, 7])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [5, 6.5, 7])
         self.assertIn("2 wide rows became 3 placement records", self.notes(res))
 
     def test_single_year_in_the_name_is_asked_once(self):
@@ -426,11 +445,11 @@ class MoreShapes(Base):
         self.assertEqual(res.placements, [])
         self.decide(res.pending_items[0], "changed", "start")
         res = self.again()
-        self.assertEqual({r[2] for r in res.placements}, {2024})
+        self.assertEqual({r["graduating_year"] for r in res.placements}, {2024})
         path2 = self.write("Placements 2024.csv", "Program,Branch,Company,Package (LPA)\nB.Tech,Civil Engineering,Northwind Systems,7\n")
         res = self.start([path2])
         self.assertEqual(self.layout_items(res), [])          # same pattern: not asked again
-        self.assertEqual({r[2] for r in res.placements}, {2025})
+        self.assertEqual({r["graduating_year"] for r in res.placements}, {2025})
 
     def test_no_year_anywhere_is_asked(self):
         path = self.write("placements.csv", "Program,Branch,Company,Package (LPA)\nB.Tech,Civil Engineering,Northwind Systems,6.5\n")
@@ -439,7 +458,7 @@ class MoreShapes(Base):
         with self.assertRaises(decide.DecisionError):
             self.decide(res.pending_items[0], "changed", "last year")
         self.decide(res.pending_items[0], "changed", "2023")
-        self.assertEqual({r[2] for r in self.again().placements}, {2023})
+        self.assertEqual({r["graduating_year"] for r in self.again().placements}, {2023})
 
     def test_pay_ranges_are_asked_never_assumed(self):
         path = self.write("ranges_2022-23.csv", "Program,Branch,Company,Package (LPA)\nB.Tech,Civil Engineering,Northwind Systems,6-8\n"
@@ -448,7 +467,7 @@ class MoreShapes(Base):
         self.assertEqual([i["field"] for i in self.layout_items(res)], ["pay_range"])
         self.assertEqual(res.pending_items[0]["suggestion"], "")
         self.decide(res.pending_items[0], "changed", "lower")
-        self.assertEqual(sorted(r[6] for r in self.again().placements), [5, 6])
+        self.assertEqual(sorted(r["pay_lpa"] for r in self.again().placements), [5, 6])
 
     def test_alumni_without_an_id_column(self):
         path = self.write("alumni.csv", "Program,Batch,Company,Designation\nMBA,2020,Northwind Systems,Analyst\nMBA,2020,Northwind Systems,Analyst\n")
@@ -458,7 +477,7 @@ class MoreShapes(Base):
         res = self.again()
         res = self.sit(res, held=None)
         self.assertEqual(len(res.alumni), 2)                  # identical rows stay two records
-        self.assertEqual(len({a[0] for a in res.alumni}), 2)
+        self.assertEqual(len({a["uuid"] for a in res.alumni}), 2)
         self.assertIn("Repeated people cannot be detected", self.notes(res))
 
     def test_side_by_side_tables_are_asked(self):
@@ -472,7 +491,7 @@ class MoreShapes(Base):
         self.assertEqual([i["field"] for i in self.layout_items(res)], ["year_overlap"])     # two tables, one year
         self.decide(self.layout_items(res)[0], "changed", "keep_both")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [4.2, 6.5])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [4.2, 6.5])
 
     def test_workbooks_open_in_another_reader(self):
         try:
@@ -492,6 +511,7 @@ class MoreShapes(Base):
 
 class DemoRun(Base):
     FILES = (["demo_placements.xlsx"], ["demo_alumni.csv"])
+    GAPS_ANSWERED_BEFORE = False
 
     def full(self):
         res = self.start(*self.FILES)
@@ -504,10 +524,12 @@ class DemoRun(Base):
         self.assertTrue(res.pending_items and res.pending_held)
         upload, res = pipeline.pass2(self.run_dir)
         self.assertIsNone(upload)
-        self.assertFalse([f for f in os.listdir(self.run_dir) if f.startswith("upload_")])
+        self.assertFalse([f for f in os.listdir(pipeline.deliver_dir(self.run_dir)) if f.startswith("upload_")])
         # one item left is still enough to stop it
         res = self.sit(res, answer=lambda i: None if i["raw_value"] == "Business" else demo_answer(i))
-        self.assertEqual([i["raw_value"] for i in res.pending_items], ["Business", "Business"])
+        # its role question and its seniority question (no level word, step 10)
+        self.assertEqual(sorted((i["raw_value"], i["field"]) for i in res.pending_items),
+                         [("Business", "role"), ("Business", "seniority")])
         upload, res = pipeline.pass2(self.run_dir)
         self.assertIsNone(upload)
         res = self.sit(res)
@@ -519,14 +541,14 @@ class DemoRun(Base):
         rows = sheet(self.ops, "run_summary")
         checks = [r for r in rows if r["measure"] == "Balance check"]
         self.assertEqual([c["value"] for c in checks], ["OK", "OK"])
-        # every sheet: rows read = non-data + blank + data
+        # every sheet: rows read = non-data + blank + trailing empty + data
         by = {}
         for r in rows:
-            if r["measure"] in ("Rows read", "Non-data rows", "Blank rows", "Data rows"):
+            if r["measure"] in ("Rows read", "Non-data rows", "Blank rows", "Trailing empty rows", "Data rows"):
                 by.setdefault(r["note"].split(":")[0], {})[r["measure"]] = r["value"]
         self.assertEqual(len(by), 4)
         for where, k in by.items():
-            self.assertEqual(k["Rows read"], k["Non-data rows"] + k["Blank rows"] + k["Data rows"], where)
+            self.assertEqual(k["Rows read"], k["Non-data rows"] + k["Blank rows"] + k["Trailing empty rows"] + k["Data rows"], where)
         # "Rows read" against a count that does not come from the tool: the sample generator's own rows
         import csv
         with open(sample("demo_alumni.csv"), encoding="utf-8-sig", newline="") as f:
@@ -543,8 +565,8 @@ class DemoRun(Base):
         except ImportError:
             pass
         c = res.counts["placements"]
-        # 44 + 36 + 33 data rows, plus one extra record from the split two-company row
-        self.assertEqual(c["records"], 114)
+        # 44 + 36 + 33 data rows; the two-company row stays one record (ruling P45)
+        self.assertEqual(c["records"], 113)
         self.assertEqual(len(res.placements), c["clean"] + c["fixed"])
         self.assertEqual(c["excluded"], 2)                     # internship-only row, and the row with no company
         self.assertEqual(c["held"] + c["waiting"], 0)
@@ -557,17 +579,17 @@ class DemoRun(Base):
                          ["placements_clean", "alumni_clean", "company_summary", "batch_summary"])
         # the column lists are written out here on purpose: they are the contract in docs/output_structure.md
         self.assertEqual(list(sheet(upload, "placements_clean")[0]),
-                         ["placement_id", "institute_id", "graduating_year", "degree", "branch", "company_id", "pay_lpa"])
+                         ["placement_id", "graduating_year", "degree", "branch", "offer_type", "company_id",
+                          "company_name", "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa", "note"])
         self.assertEqual(list(sheet(upload, "alumni_clean")[0]),
-                         ["alumni_record_id", "institute_id", "program_group", "degree", "degree_level", "branch",
-                          "graduating_year", "company_id", "employer_type", "role", "role_family", "seniority_level",
-                          "is_founder"])
+                         ["uuid", "program_group", "degree", "degree_level", "branch", "graduating_year", "company_id",
+                          "company_name", "sector", "employer_type", "role", "role_family", "seniority_level"])
         self.assertEqual(list(sheet(upload, "company_summary")[0]),
-                         ["company_id", "institute_id", "company", "sector", "students_placed_total", "first_seen_year",
+                         ["company_id", "company_name", "sector", "students_placed_total", "first_seen_year",
                           "last_seen_year", "years_active", "alumni_count", "recruiter_status", "is_untapped",
                           "has_alumni_today"])
         self.assertEqual(list(sheet(upload, "batch_summary")[0]),
-                         ["institute_id", "graduating_year", "students_placed", "recruiters", "pay_median", "band_lt4",
+                         ["graduating_year", "students_placed", "students_with_two_offers", "recruiters", "pay_median", "band_lt4",
                           "band_4_6", "band_6_10", "band_10_20", "band_20_plus", "alumni_records",
                           "alumni_at_same_year_recruiters", "stayed_share", "stayed_note"])
         try:
@@ -587,25 +609,25 @@ class DemoRun(Base):
             self.assertIsInstance(r["pay_lpa"], (int, float))
             self.assertTrue(r["company_id"].startswith("C-"))
         batches = {b["graduating_year"]: b for b in sheet(upload, "batch_summary")}
-        self.assertEqual(batches[2022]["stayed_note"], "estimate")
-        self.assertEqual(batches[2023]["stayed_note"], "too few to read")
+        self.assertEqual(batches[2022]["stayed_note"], "Estimate")
+        self.assertEqual(batches[2023]["stayed_note"], "Too Few To Read")
         self.assertIsNone(batches[2023]["stayed_share"])
-        self.assertEqual(batches[2024]["stayed_note"], "no alumni yet")
+        self.assertEqual(batches[2024]["stayed_note"], "No Alumni Yet")
         for b in batches.values():
             self.assertEqual(b["students_placed"], b["band_lt4"] + b["band_4_6"] + b["band_6_10"] + b["band_10_20"] + b["band_20_plus"])
 
     def test_ids_identical_on_second_run_and_after_shuffling(self):
         upload, res = self.full()
-        p1 = sorted(r[0] for r in res.placements)
-        a1 = sorted(r[0] for r in res.alumni)
-        c1 = sorted(r[0] for r in res.companies)
+        p1 = sorted(r["placement_id"] for r in res.placements)
+        a1 = sorted(r["uuid"] for r in res.alumni)
+        c1 = sorted(r["company_id"] for r in res.companies)
         self.assertEqual(len(set(p1)), len(p1))
         # second run, same master
         _, res2 = pipeline.pass2(self.run_dir)
-        self.assertEqual(sorted(r[0] for r in res2.placements), p1)
+        self.assertEqual(sorted(r["placement_id"] for r in res2.placements), p1)
         res3 = self.start(*self.FILES)
         self.assertEqual(res3.pending_items + res3.pending_held, [])    # nothing is asked twice
-        self.assertEqual(sorted(r[0] for r in res3.placements), p1)
+        self.assertEqual(sorted(r["placement_id"] for r in res3.placements), p1)
         # the same rows in another order, in a fresh master with the same decisions
         other = os.path.join(self.tmp, "shuffled")
         os.makedirs(other)
@@ -616,9 +638,9 @@ class DemoRun(Base):
         res4 = self.start([os.path.join(other, "demo_placements.xlsx")], [os.path.join(other, "demo_alumni.csv")])
         res4 = self.sit(res4)
         _, res4 = pipeline.pass2(self.run_dir)
-        self.assertEqual(sorted(r[0] for r in res4.placements), p1)
-        self.assertEqual(sorted(r[0] for r in res4.alumni), a1)
-        self.assertEqual(sorted(r[0] for r in res4.companies), c1)
+        self.assertEqual(sorted(r["placement_id"] for r in res4.placements), p1)
+        self.assertEqual(sorted(r["uuid"] for r in res4.alumni), a1)
+        self.assertEqual(sorted(r["company_id"] for r in res4.companies), c1)
 
     def test_bracket_i_is_never_read_as_internship(self):
         res = self.start(*self.FILES)
@@ -631,10 +653,11 @@ class DemoRun(Base):
             self.decide(tags[0], "changed", "out_of_scope", by="ai")
         self.sit(res)
         upload, res = pipeline.pass2(self.run_dir)
-        names = {c["company"] for c in sheet(upload, "company_summary")}
+        names = {c["company_name"] for c in sheet(upload, "company_summary")}
         self.assertIn("Vertex Software (I) Pvt. Ltd.", names)
         notes = {a["offer_note"] for a in sheet(self.ops, "audit") if a["offer_note"]}
-        self.assertEqual(notes, {"P"})                        # known tags move to audit; (I) did not become one
+        # known tags move to audit; (I) did not become one. "P | I+PPO" is the two-company row kept whole
+        self.assertEqual(notes, {"P", "P | I+PPO"})
 
     def test_identical_rows_are_kept(self):
         upload, res = self.full()
@@ -642,10 +665,12 @@ class DemoRun(Base):
         # is there 3 times (rows 0, 15, 30), and the generator adds one more copy: 4 identical rows
         nw = Master(self.master).company_by_alias["northwindsystems"]
         cse = "Computer Science and Engineering"
-        same = sorted(r[0] for r in res.placements if (r[2], r[4], r[5], r[6]) == (2022, cse, nw, 4.5))
+        same = sorted(r["placement_id"] for r in res.placements if (r["graduating_year"], r["branch"], r["company_id"], r["pay_lpa"]) == (2022, cse, nw, 4.5))
         self.assertEqual(len(same), 4)
-        self.assertEqual(len({i.rsplit("-", 1)[0] for i in same}), 1)          # one fingerprint
-        self.assertEqual([i.rsplit("-", 1)[1] for i in same], ["01", "02", "03", "04"])
+        # identical raw cells give one ID: the first row keeps it bare, each repeat adds -02, -03, ...
+        first = min(same, key=len)
+        self.assertRegex(first, r"^P-2022-[0-9a-f]{6}$")
+        self.assertEqual(same, [first] + ["%s-%02d" % (first, n) for n in (2, 3, 4)])
 
     def test_close_company_names_are_asked_not_merged(self):
         res = self.start(*self.FILES)
@@ -661,27 +686,31 @@ class DemoRun(Base):
         audit = {a["record_id"]: a for a in sheet(self.ops, "audit")}
         by_title = {}
         for a in al:
-            by_title.setdefault(audit[a["alumni_record_id"]]["raw_designation"], []).append(a)
-        self.assertEqual(by_title["Founder & CEO"][0]["is_founder"], "yes")
-        self.assertEqual(by_title["Co-Founder"][0]["is_founder"], "yes")
-        self.assertEqual(by_title["CEO"][0]["is_founder"], "no")
-        self.assertEqual(by_title["Business Analyst"][0]["is_founder"], "no")
-        self.assertEqual(by_title["Product Owner"][0]["is_founder"], "no")
+            by_title.setdefault(audit[a["uuid"]]["raw_designation"], []).append(a)
+        family = {t: rows[0]["role_family"] for t, rows in by_title.items()}
+        self.assertEqual(family["Founder & CEO"], "Founder")
+        self.assertEqual(family["Co-Founder"], "Founder")
+        for t in ("CEO", "Business Analyst", "Product Owner", "Business", "Founder's Office Associate"):
+            self.assertNotEqual(family[t], "Founder", t)
+        self.assertNotIn("is_founder", al[0])
         self.assertEqual(by_title["Senior Software Engineer"][0]["seniority_level"], "Senior")
-        self.assertIsNone(by_title["Software Engineer"][0]["seniority_level"])     # no level word: blank
+        # no level word: asked once in the sitting (step 10); the demo person said Entry
+        self.assertEqual(by_title["Software Engineer"][0]["seniority_level"], "Entry")
         self.assertEqual(by_title["Assistant Manager"][0]["seniority_level"], "Mid")
         self.assertEqual(by_title["Director of Engineering"][0]["seniority_level"], "Leadership")
-        self.assertEqual(len(al), 57)          # 59 rows: one identical repeat merged, one conflicting copy rejected
+        # 59 rows: one identical repeat merged, one conflicting copy rejected, the #VALUE! batch removed in the sitting
+        self.assertEqual(len(al), 56)
         self.assertEqual(res.counts["alumni"]["merged"], 1)
-        blank_year = [a for a in al if a["graduating_year"] is None]
-        self.assertEqual(len(blank_year), 1)                                       # the #VALUE! batch
-        unknown = [a for a in al if a["employer_type"] == "unknown"]
+        self.assertEqual([a for a in al if a["graduating_year"] is None], [])          # a year is required (step 7)
+        self.assertEqual([h["hold_reason"] for h in res.held if h["table"] == "alumni" and h["decision"] == "rejected"
+                          and "Team Lead" not in h["raw_values"]], ["batch_unreadable"])
+        unknown = [a for a in al if a["employer_type"] == "Unknown"]
         self.assertEqual(len(unknown), 2)                                          # "NA" and "Self"
         self.assertEqual({a["program_group"] for a in al}, {"Engineering", "Management", "Arts and Science", "Design"})
-        comp = {c["company"]: c for c in sheet(upload, "company_summary")}
-        self.assertEqual(comp["Initech Labs"]["is_untapped"], "yes")
-        self.assertEqual(comp["Initech Labs"]["recruiter_status"], "never")
-        self.assertEqual(comp["Northwind Systems"]["has_alumni_today"], "yes")
+        comp = {c["company_name"]: c for c in sheet(upload, "company_summary")}
+        self.assertEqual(comp["Initech Labs"]["is_untapped"], "Yes")
+        self.assertEqual(comp["Initech Labs"]["recruiter_status"], "Never")
+        self.assertEqual(comp["Northwind Systems"]["has_alumni_today"], "Yes")
         self.assertEqual(comp["Lakeside University"]["alumni_count"], 0)           # a college is not an employer insight
 
 
@@ -700,11 +729,11 @@ class Defects(Base):
                           "Total,,22.5\n")                                     # a real footer
         res = self.start([path])
         self.assertEqual(res.counts["placements"]["records"], 4)
-        self.assertEqual(sorted(r[6] for r in res.placements), [4, 5, 6.5])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [4, 5, 6.5])
         self.assertEqual([h["hold_reason"] for h in res.pending_held], ["not_data_unclear"])
         self.assertIn("footer rows 6", self.notes(res))
         decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "approved", None, "Asha", kind="held")
-        self.assertEqual(sorted(r[6] for r in self.again().placements), [4, 5, 6.5, 7])
+        self.assertEqual(sorted(r["pay_lpa"] for r in self.again().placements), [4, 5, 6.5, 7])
 
     def test_two_columns_with_the_same_heading(self):
         path = self.write("dup_2022-23.csv", "Program,Branch,Company,Company,Package (LPA)\n"
@@ -718,7 +747,7 @@ class Defects(Base):
         res = self.again()
         self.assertEqual(self.layout_items(res), [])
         self.assertEqual(len(res.placements), 1)
-        self.assertEqual(Master(self.master).company[res.placements[0][5]]["company"], "Northwind Systems")
+        self.assertEqual(Master(self.master).company[res.placements[0]["company_id"]]["company"], "Northwind Systems")
 
     def test_a_cell_that_is_only_a_comma(self):
         res = self.start([self.write("comma_2022-23.csv", self.HEAD + 'B.Tech,Civil Engineering,Northwind Systems,","\n'
@@ -734,7 +763,7 @@ class Defects(Base):
         self.assertEqual(len(res.placements), 1)
         self.decide(asked[0], "rejected")                                            # a person: it is another company
         res = self.again()
-        self.assertEqual(len({r[5] for r in res.placements}), 2)
+        self.assertEqual(len({r["company_id"] for r in res.placements}), 2)
 
     def test_and_or_ampersand_is_asked_never_merged(self):
         res = self.start([self.write("and_2022-23.csv", self.HEAD + "B.Tech,Civil Engineering,Harrow & Finch Tools,6\n"
@@ -746,7 +775,7 @@ class Defects(Base):
         self.decide(asked[0], "approved")                                            # a person: the same company
         res = self.again()
         self.assertEqual(len(res.placements), 3)
-        self.assertEqual(len({r[5] for r in res.placements}), 1)
+        self.assertEqual(len({r["company_id"] for r in res.placements}), 1)
 
     def test_pay_ends_in_one_form(self):
         res = self.start([self.write("pay_2022-23.csv", "Program,Branch,Company,Package\n"
@@ -759,17 +788,17 @@ class Defects(Base):
         self.assertEqual(res.placements, [])
         self.decide(units[0], "changed", "lpa")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [6.5, 8])             # 800000 is 8 LPA
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [6.5, 8])             # 800000 is 8 LPA
         held = res.pending_held
         self.assertEqual([h["hold_reason"] for h in held], ["pay_unreadable"])       # 45000 LPA cannot be right
         # a typed pay must fit the LPA range too (ruling P40): the row stays held and the person is asked again
         decide.record(self.run_dir, [held[0]["held_id"]], "changed", "pay=250", "Asha", kind="held")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [6.5, 8])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [6.5, 8])
         self.assertIn("pay_confirmed=yes", res.pending_held[0]["suggestion"])
         # a rare pay is taken once the person confirms it
         decide.record(self.run_dir, [held[0]["held_id"]], "changed", "pay=250;pay_confirmed=yes", "Asha", kind="held")
-        self.assertEqual(sorted(r[6] for r in self.again().placements), [6.5, 8, 250])
+        self.assertEqual(sorted(r["pay_lpa"] for r in self.again().placements), [6.5, 8, 250])
 
     def test_the_same_thing_learned_by_two_people_is_read_once(self):
         m = Master(self.master)
@@ -821,7 +850,7 @@ class Defects(Base):
         hid = res.pending_held[0]["held_id"]
         decide.record(self.run_dir, [hid], "changed", "pay=7", "Asha", kind="held")
         res = self.again()
-        self.assertEqual((res.pending_held, [r[6] for r in res.placements]), ([], [7]))
+        self.assertEqual((res.pending_held, [r["pay_lpa"] for r in res.placements]), ([], [7]))
         decide.undo(self.run_dir, [hid], "Asha")
         res = self.again()
         self.assertEqual(([h["held_id"] for h in res.pending_held], res.placements), ([hid], []))
@@ -842,7 +871,9 @@ class Defects(Base):
         res = self.start([], [path])
         role = [i for i in res.pending_items if i["field"] == "role"][0]
         done = self.decide(role, "changed", "left_blank")
-        self.assertEqual(pipeline.load_decisions(self.run_dir)[role["queue_id"]]["decision"], "left_blank")
+        # left_blank (the older wording) is the unknown decision: the role family is saved as Unknown, never blank
+        self.assertEqual(pipeline.load_decisions(self.run_dir)[role["queue_id"]]["decision"], "unknown")
+        self.assertEqual(Master(self.master).role_alias["growth wrangler"]["role_family"], "Unknown")
         for name in ("roles", "role_families", "sectors", "branches", "degrees"):
             text = " ".join(" ".join(r.values()) for r in Master(self.master).t[name]).lower()
             self.assertNotIn("left_blank", text, name)
@@ -871,7 +902,8 @@ class Defects(Base):
         code, text = cli("pipeline.py", "pass1", "--institute", self.inst, "--master", self.master, "--out", out,
                          "--placements", sample("s08_unused_column.xlsx"))
         self.assertEqual(code, 0, text)
-        run_dir = os.path.join(out, os.listdir(out)[0])
+        run_dir = [ln.split(":", 1)[1].strip() for ln in text.splitlines() if ln.startswith("Run folder")][0]
+        self.assertEqual(os.path.dirname(run_dir), os.path.join(out, "Demo Institute of Technology", "work"))
         code, text = cli("pipeline.py", "show", "--run", run_dir)
         self.assertEqual(code, 0, text)
         self.assertIn("ROUND 1 - LAYOUT", text)
@@ -897,12 +929,10 @@ class Defects(Base):
     def test_heading_row_far_down_the_sheet(self):
         text = "Demo Institute placement register\n" + "\n" * 58 + "Stream Name,Firm,Amount\nCSE,Northwind Systems,6.5\n"
         res = self.start([self.write("deep_2022-23.csv", text)])
-        items = self.layout_items(res)
-        self.assertEqual([i["field"] for i in items], ["header_row"])
-        self.decide(items[0], "changed", "row 60")
-        res = self.again()
-        self.assertNotIn("header_row", self.fields(res))               # answered once, not asked for ever
-        self.assertEqual(sorted(i["raw_value"] for i in self.layout_items(res)), ["Amount", "Firm", "Stream Name"])
+        # one title cell, blank rows, then an all-text row with numbers under it: the heading by its shape
+        self.assertNotIn("header_row", self.fields(res))
+        self.assertEqual(sorted(i["raw_value"] for i in self.layout_items(res)), ["Amount", "Firm"])
+        self.assertIn("Row 60", " ".join(x[3] for x in res.run.summary if x[1] == "Heading row by shape"))
 
     def test_wide_sheet_with_single_year_headings_is_asked(self):
         path = self.write("wide.csv", "Company,Branch,2021,2022,2023\nNorthwind Systems,Civil Engineering,5.5,6.5,7.25\n")
@@ -920,7 +950,7 @@ class Defects(Base):
             res = self.again()
         self.assertIn("table_shape", seen)
         self.assertIn("year_meaning", seen)
-        self.assertEqual(sorted((r[2], r[6]) for r in res.placements), [(2022, 5.5), (2023, 6.5), (2024, 7.25)])
+        self.assertEqual(sorted((r["graduating_year"], r["pay_lpa"]) for r in res.placements), [(2022, 5.5), (2023, 6.5), (2024, 7.25)])
 
     def test_footer_word_with_a_hyphen_or_alone_as_the_company(self):
         for last in ("Total-Tech Solutions,Civil Engineering,7", "Total,Civil Engineering,7"):
@@ -935,7 +965,7 @@ class Defects(Base):
         res = self.start([path])
         self.decide([i for i in res.pending_items if i["field"] == "pay_range"][0], "changed", "lower")
         res = self.again()
-        self.assertEqual((sorted(r[6] for r in res.placements), res.pending_held), ([5, 6], []))
+        self.assertEqual((sorted(r["pay_lpa"] for r in res.placements), res.pending_held), ([5, 6], []))
 
     def test_alumni_copies_that_differ_by_punctuation_are_a_conflict(self):
         path = self.write("alumni.csv", "Alumni ID,Program,Batch,Company,Designation\n"
@@ -984,12 +1014,10 @@ class Defects(Base):
                                                    "Northwind Systems,Civil Engineering,Pune,5,ok\n"
                                                    "Globex Engineering,Civil Engineering,Pune,4,ok\n")
         res = self.start([path])
-        item = self.layout_items(res)[0]
-        self.assertEqual((item["field"], item["suggestion"]), ("header_row", "row 1"))
-        self.assertNotIn(">", item["samples"].split("||")[0])            # row 1 alone, not joined with row 2
-        self.decide(item, "approved")
-        res = self.again()
-        rows = {x[1]: x[2] for x in res.run.summary if x[1] in ("Data rows", "Non-data rows")}
+        # row 1 is the heading by its shape (all text, numbers under "Offer"): row 1 alone, never joined with row 2
+        self.assertNotIn("header_row", self.fields(res))
+        self.assertTrue(all(">" not in r["raw_header"] for r in res.run.mapping))
+        rows ={x[1]: x[2] for x in res.run.summary if x[1] in ("Data rows", "Non-data rows")}
         self.assertEqual(rows, {"Data rows": 3, "Non-data rows": 1})
 
     def test_summary_rows_after_the_data_never_become_placements(self):
@@ -1021,14 +1049,14 @@ class Defects(Base):
         decide.record(self.run_dir, by_reason["record_id_missing"], "changed", "record_id=id-3", "Asha", kind="held")
         res = self.again()
         self.assertEqual(len(res.pending_held), 3)                      # none of the three was accepted
-        ids = [a[0] for a in res.alumni]
+        ids = [a["uuid"] for a in res.alumni]
         self.assertEqual(len(ids), len(set(ids)))
         decide.record(self.run_dir, by_reason["record_id_missing"], "changed", "record_id=id-4", "Asha", kind="held")
         decide.record(self.run_dir, by_reason["duplicate_id_conflict"][:1], "rejected", None, "Asha", kind="held")
         res = self.sit(self.again(), held=None)
         self.assertEqual(res.pending_held, [])
-        ids = sorted(a[0] for a in res.alumni)
-        self.assertEqual(ids, ["%s-id-%d" % (self.inst, n) for n in (1, 3, 4)])
+        ids = sorted(a["uuid"] for a in res.alumni)
+        self.assertEqual(ids, ["id-%d" % n for n in (1, 3, 4)])
 
     def test_held_row_year_is_the_graduating_year_as_given(self):
         path = self.write("Placements 2023.csv", self.HEAD + "B.Tech,Civil Engineering,Northwind Systems,Not disclosed\n")
@@ -1036,7 +1064,7 @@ class Defects(Base):
         self.decide(self.layout_items(res)[0], "changed", "start")      # the sheet's year means 2024
         res = self.again()
         decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "changed", "pay=6;year=2023", "Asha", kind="held")
-        self.assertEqual([(r[2], r[6]) for r in self.again().placements], [(2023, 6)])
+        self.assertEqual([(r["graduating_year"], r["pay_lpa"]) for r in self.again().placements], [(2023, 6)])
 
     def test_two_years_that_are_not_one_session_are_not_a_year(self):
         path = self.write("Batch 2019-21.csv", self.HEAD + "B.Tech,Civil Engineering,Northwind Systems,6\n")
@@ -1071,7 +1099,7 @@ class Defects(Base):
         rows = {x[1]: x[2] for x in res.run.summary if x[1] in ("Data rows", "Non-data rows")}
         self.assertEqual(rows, {"Data rows": 3, "Non-data rows": 1})
         self.assertEqual([h["hold_reason"] for h in res.pending_held], ["pay_unreadable"])   # visible, not swallowed
-        self.assertEqual(sorted(r[6] for r in res.placements), [5, 6])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [5, 6])
 
     def merged_heading(self):
         make_samples.xlsx("merged.xlsx", [("2022-23", [["Hiring partner", None, "Offer"], ["Company", "Wing", "Amount"],
@@ -1114,7 +1142,7 @@ class Defects(Base):
                                                         "Total Energies,Civil Engineering,8\nBorealis Labs,Civil Engineering,4\n")])
         self.assertEqual([h["hold_reason"] for h in res.pending_held], ["not_data_unclear"])
         self.assertIn("Average", res.pending_held[0]["raw_values"])
-        self.assertEqual(sorted(r[6] for r in res.placements), [4, 6.5, 7, 8])       # "Total Energies" is a company
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [4, 6.5, 7, 8])       # "Total Energies" is a company
         # the footer word in the company cell, behind the program
         res = self.start([self.write("prog_2022-23.csv", self.HEAD + "B.Tech,Civil Engineering,Northwind Systems,6.5\n"
                                                                      "B.Tech,Civil Engineering,Total,6.5\n")])
@@ -1131,7 +1159,7 @@ class Defects(Base):
         self.assertEqual(res.pending_held, [])
         self.decide(units[0], "changed", "rupees_per_month")
         res = self.again()
-        self.assertEqual((sorted(r[6] for r in res.placements), res.pending_held), ([5.4, 6, 6.5], []))
+        self.assertEqual((sorted(r["pay_lpa"] for r in res.placements), res.pending_held), ([5.4, 6, 6.5], []))
 
     def test_one_copy_of_a_repeated_id_given_a_new_id_frees_the_other(self):
         path = self.write("alumni.csv", "Alumni ID,Program,Batch,Company,Designation\n"
@@ -1143,11 +1171,11 @@ class Defects(Base):
         self.assertEqual(res.pending_held, [])
         self.assertEqual(res.counts["alumni"]["waiting"] + len(res.alumni), 2)
         res = self.sit(res, held=None)
-        self.assertEqual(sorted(a[0] for a in res.alumni), ["%s-id-%d" % (self.inst, n) for n in (1, 9)])
-        audit = {r[1]: r for r in res.audit}
-        self.assertEqual(audit["%s-id-9" % self.inst][8], "Northwind Systems")       # raw values as received
-        given = [c for c in res.change if c[5] == "value_given_in_sitting"]
-        self.assertEqual([(c[2], c[3], c[4], c[7]) for c in given], [("alumni_record_id", "id-1", "id-9", "Asha")])
+        self.assertEqual(sorted(a["uuid"] for a in res.alumni), ["id-%d" % n for n in (1, 9)])
+        audit = {r["record_id"]: r for r in res.audit}
+        self.assertEqual(audit["id-9"]["raw_company"], "Northwind Systems")       # raw values as received
+        given = [c for c in res.change if c["rule"] == "value_given_in_sitting"]
+        self.assertEqual([(c["column"], c["before"], c["after"], c["decided_by"]) for c in given], [("uuid", "id-1", "id-9", "Asha")])
 
     def test_a_typed_value_is_never_shown_as_the_raw_value(self):
         res = self.start([self.write("typed_2022-23.csv", self.HEAD + "B.Tech,Civil Engineering,,Not disclosed\n"
@@ -1157,13 +1185,13 @@ class Defects(Base):
         # his ruling (P35): a typed pay of 100000 or more is rupees per year, like a pay in the file
         decide.record(self.run_dir, [held["pay_unreadable"]], "changed", "pay=800000", "Asha", kind="held")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [6, 8])
-        raw = sorted((r[8], r[9]) for r in res.audit)                                # raw_company, raw_pay
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [6, 8])
+        raw = sorted((r["raw_company"], r["raw_pay"]) for r in res.audit)                                # raw_company, raw_pay
         self.assertEqual(raw, [("", "Not disclosed"), ("Globex Engineering", "Not disclosed")])
-        given = sorted((c[2], c[3], c[4], c[7]) for c in res.change if c[5] == "value_given_in_sitting")
+        given = sorted((c["column"], c["before"], c["after"], c["decided_by"]) for c in res.change if c["rule"] == "value_given_in_sitting")
         self.assertEqual(given, [("company", "", "Northwind Systems", "Asha"), ("pay_lpa", "Not disclosed", "6", "Asha"),
                                  ("pay_lpa", "Not disclosed", "8", "Asha")])
-        self.assertFalse([c for c in res.change if c[5] in ("pay_text_to_number", "pay_unit_converted")])
+        self.assertFalse([c for c in res.change if c["rule"] in ("pay_text_to_number", "pay_unit_converted")])
 
     def test_pay_too_small_to_be_right_is_held(self):
         res = self.start([self.write("tiny_2022-23.csv", "Program,Branch,Company,Annual CTC\n"
@@ -1174,7 +1202,7 @@ class Defects(Base):
         self.assertEqual(unit["rows_affected"], 1)                                   # only the bare 6
         self.decide(unit, "changed", "rupees_per_year")
         res = self.again()
-        self.assertEqual(sorted(r[6] for r in res.placements), [6, 6.5])             # "6LPA" states its own unit
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [6, 6.5])             # "6LPA" states its own unit
         self.assertEqual([h["hold_reason"] for h in res.pending_held], ["pay_unreadable"])   # 6 rupees a year
         self.assertIn("below the limit", res.pending_held[0]["suggestion"])
 
@@ -1215,7 +1243,7 @@ class Defects(Base):
             units = [i for i in res.pending_items if i["field"] == "pay_unit"]
             self.assertEqual(([u["rows_affected"] for u in units], res.pending_held), ([2], []), a)
             self.decide(units[0], "changed", "rupees_per_month")
-            self.assertEqual(sorted(r[6] for r in self.again().placements), [5.4, 6], a)
+            self.assertEqual(sorted(r["pay_lpa"] for r in self.again().placements), [5.4, 6], a)
             decide.undo(self.run_dir, [units[0]["queue_id"]], "Asha")
 
     def test_the_pay_unit_question_names_the_large_values_it_covers(self):
@@ -1233,10 +1261,10 @@ class Defects(Base):
         decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "changed",
                       "record_id=id-7;batch=2021-22;company= NORTHWIND   systems", "Asha", kind="held")
         res = self.sit(self.again(), held=None)
-        given = sorted((c[2], c[3], c[4]) for c in res.change if c[5] == "value_given_in_sitting")
-        self.assertEqual(given, [("alumni_record_id", "", "id-7"), ("company", "Northwind Systems", "Northwind Systems"),
-                                 ("graduating_year", "twenty", "2022")])
-        self.assertEqual([r[10] for r in res.audit if r[1].endswith("id-7")], ["twenty"])    # raw batch as received
+        given = sorted((c["column"], c["before"], c["after"]) for c in res.change if c["rule"] == "value_given_in_sitting")
+        self.assertEqual(given, [("company", "Northwind Systems", "Northwind Systems"),
+                                 ("graduating_year", "twenty", "2022"), ("uuid", "", "id-7")])
+        self.assertEqual([r["raw_batch"] for r in res.audit if r["record_id"].endswith("id-7")], ["twenty"])    # raw batch as received
 
     # ---- sixth independent check
 
@@ -1286,16 +1314,18 @@ class Rules(unittest.TestCase):
         cls.m = Master(os.path.join(SKILL, "master"))
 
     def test_founder_titles(self):
-        f = lambda t: clean.founder(self.m, t)      # noqa: E731
+        # his ruling (P46): Founder family = Founder, Co-founder, Owner, Business Owner, Proprietor, Entrepreneur
         for t in ("Founder", "Co-Founder", "Owner", "Business Owner", "Founder & CEO", "CEO and Co-founder",
-                  "Co-Founder and Chief Growth Officer", "Owner / Director"):
-            self.assertEqual(f(t), ("yes", None), t)
+                  "Co-Founder and Chief Growth Officer", "Owner / Director", "Proprietor", "Entrepreneur"):
+            self.assertTrue(clean.is_founder(self.m, t), t)
         for t in ("CEO", "Chief Executive Officer", "Business Analyst", "Senior Business Analyst", "Product Owner",
-                  "Software Engineer", ""):
-            self.assertEqual(f(t), ("no", None), t)
-        self.assertEqual(f("Business"), ("ask", "person"))
-        self.assertEqual(f("Founder's Office Associate"), ("ask", "ai"))
-        self.assertEqual(f("Business Head"), ("ask", "ai"))
+                  "Process Owner", "Solution Owner", "Software Engineer", "Business", "Business Head", ""):
+            self.assertFalse(clean.is_founder(self.m, t), t)
+        # not a founder title but a founder-like word: the role question says so (asked once, saved in roles)
+        for t in ("Business", "Founder's Office Associate", "Business Head", "Store Owner Associate"):
+            self.assertTrue(clean.founder_like(self.m, t), t)
+        for t in ("Product Owner", "Business Analyst", "Founder", "Software Engineer", ""):
+            self.assertFalse(clean.founder_like(self.m, t), t)
 
     def test_pay(self):
         p = clean.parse_pay
@@ -1484,7 +1514,7 @@ class Check7(Base):
         self.assertEqual(item["rows_affected"], 2)
         self.decide(item, "changed", "lower")
         res = self.sit(self.again(), held=None)
-        self.assertEqual(sorted(r[6] for r in res.placements), [6, 6, 6.5])
+        self.assertEqual(sorted(r["pay_lpa"] for r in res.placements), [6, 6, 6.5])
 
     def test_issue5_an_unsure_two_row_heading_is_asked_not_joined(self):
         res = self.start(["s15_two_row_ambiguous.xlsx"])
@@ -1589,7 +1619,7 @@ class Overlap(Base):
         # 16a: Northwind twice, Globex, Bluepeak. 16b: Northwind and Globex again, plus two new records
         self.assertEqual(len(res.placements), 6)
         nw = Master(self.master).company_by_alias["northwindsystems"]
-        self.assertEqual(len([r for r in res.placements if r[5] == nw]), 2)      # the repeat inside 16a is kept
+        self.assertEqual(len([r for r in res.placements if r["company_id"] == nw]), 2)      # the repeat inside 16a is kept
         left = [h for h in res.held if h["hold_reason"] == "overlap_left_out"]
         self.assertEqual([(h["source_file"], h["decision"], h["decided_by"]) for h in left],
                          [("s16b_same_year.xlsx", "left_out", "Asha")] * 2)
@@ -1626,6 +1656,7 @@ class Overlap(Base):
 
 class RealTestReadiness(Base):
     FILES = (["demo_placements.xlsx", "s13_report.pdf"], ["demo_alumni.csv"])
+    GAPS_ANSWERED_BEFORE = False
 
     def full(self):
         res = self.sit(self.start(*self.FILES))
@@ -1649,11 +1680,11 @@ class RealTestReadiness(Base):
         self.assertEqual(sum(r["rows_out"] for r in p), len(sheet(upload, "placements_clean")))
         self.assertEqual((sum(r["out_of_scope"] for r in p), sum(r["kept_out_by_decision"] for r in p)), (1, 1))
         total = [r for r in rows if r["source_file"] == "ALL FILES" and r["table"] == "placements"][0]
-        self.assertEqual((total["records"], total["check"]), (114, "SEE LINES"))      # the pdf was not read
+        self.assertEqual((total["records"], total["check"]), (113, "SEE LINES"))      # the pdf was not read
         self.assertIn("2 line(s) above are not OK", total["note"])                    # and the Notes sheet was skipped
         self.assertEqual(by[("demo_placements.xlsx", "Notes")]["check"], "NOT READ")
         a = [r for r in sheets if r["table"] == "alumni"][0]
-        self.assertEqual((a["data_rows_in"], a["rows_out"], a["merged_repeats"], a["kept_out_by_decision"]), (59, 57, 1, 1))
+        self.assertEqual((a["data_rows_in"], a["rows_out"], a["merged_repeats"], a["kept_out_by_decision"]), (59, 56, 1, 2))
         # the same lines are in run_summary, one per file and sheet
         per = [r for r in sheet(self.ops, "run_summary") if r["section"] == "Per sheet"]
         self.assertEqual(len(per), 7)                  # 4 sheets, the skipped Notes sheet, the refused file, the refused count
@@ -1682,8 +1713,9 @@ class RealTestReadiness(Base):
         os.makedirs(inbox)
         shutil.copy(sample("s08_unused_column.xlsx"), inbox)
         run_dir, ops, _ = pipeline.pass1(self.master, self.inst, [os.path.join(inbox, "s08_unused_column.xlsx")], [])
-        self.assertEqual(os.path.dirname(run_dir), os.path.join(inbox, "output"))
-        self.assertEqual(os.path.dirname(ops), run_dir)
+        inst_dir = os.path.join(inbox, "output", "Demo Institute of Technology")
+        self.assertEqual(os.path.dirname(run_dir), os.path.join(inst_dir, "work"))
+        self.assertEqual(os.path.dirname(ops), inst_dir)
         with self.assertRaises(SystemExit) as e:
             pipeline.pass1(self.master, self.inst, [sample("s08_unused_column.xlsx")], [], os.path.join(SKILL, "output"))
         self.assertIn("cannot be inside the skill folder", str(e.exception))
@@ -1718,7 +1750,7 @@ class RealTestReadiness(Base):
                          [("S-1", "open", "A range like 40-50k would also be read")])
         open_n = [r["value"] for r in sheet(self.ops, "run_summary") if r["measure"] == "Suggestions for the tool"]
         self.assertEqual(open_n, [1])
-        self.assertTrue([f for f in os.listdir(self.run_dir) if f.startswith("upload_")])      # the upload is still there
+        self.assertTrue([f for f in os.listdir(pipeline.deliver_dir(self.run_dir)) if f.startswith("upload_")])      # the upload is still there
         pipeline.suggest(self.run_dir, sid="S-1", status="declined", note="Vivek: no, keep holding", today="2026-01-03")
         row = sheet(self.ops, "suggestions")[0]
         self.assertEqual((row["status"], row["decided_on"], row["note"]), ("declined", "2026-01-03", "Vivek: no, keep holding"))
@@ -1733,7 +1765,7 @@ class RealTestReadiness(Base):
         from master import HEADERS
         files = sorted(f for f in os.listdir(os.path.join(SKILL, "master")) if f.endswith(".csv"))
         self.assertEqual(files, sorted(k + ".csv" for k in HEADERS))
-        self.assertEqual(len(files), 18)
+        self.assertEqual(len(files), 20)                                     # 20 since 3.1.0: place_words
         # no script reaches outside the skill folder
         for f in os.listdir(os.path.join(SKILL, "scripts")):
             if f.endswith(".py"):
@@ -1813,7 +1845,7 @@ class Check8(Base):
         upload, _ = pipeline.pass2(self.run_dir)
         self.assertIsNone(upload)
         decide.record(self.run_dir, [hid], "changed", "pay=800000", "Asha", kind="held")     # fixed rule: 8 LPA
-        self.assertEqual([r[6] for r in self.again().placements], [8])
+        self.assertEqual([r["pay_lpa"] for r in self.again().placements], [8])
 
     def test_4_two_tables_on_one_sheet_are_balanced_each(self):
         head = ["Year", "Program", "Branch", "Company", "Package (LPA)"]
@@ -1849,7 +1881,7 @@ class Check8(Base):
         self.assertEqual(by[("ask_2022-23.csv", "ask_2022-23")], ("waiting for layout answers", "WAITING"))
         notes = {(r["source_file"], r["source_sheet"]): r["note"] for r in rows}
         self.assertIn("one column", notes[("mixed.xlsx", "Notes")])
-        self.assertIn("header_row", notes[("ask_2022-23.csv", "ask_2022-23")])
+        self.assertIn("column_mapping", notes[("ask_2022-23.csv", "ask_2022-23")])     # heading by shape; columns asked
         total = [r for r in rows if r["source_file"] == "ALL FILES"][0]
         self.assertEqual(total["check"], "SEE LINES")
 
@@ -1863,7 +1895,7 @@ class Check8(Base):
         decide.undo(self.run_dir, [item["queue_id"]], "Asha")
         res = self.again()
         self.assertIn("year_overlap", self.fields(res))
-        self.assertFalse([f for f in os.listdir(self.run_dir) if f.startswith("upload_")])
+        self.assertFalse([f for f in os.listdir(pipeline.deliver_dir(self.run_dir)) if f.startswith("upload_")])
 
     def test_7_the_output_folder_guard_ignores_letter_case(self):
         for inside in (os.path.join(SKILL, "out2"), os.path.join(SKILL.lower(), "out2"), os.path.join(SKILL.upper(), "OUT2"),
@@ -1872,6 +1904,814 @@ class Check8(Base):
                 pipeline.default_out(inside, [])
         self.assertFalse(os.path.exists(os.path.join(SKILL, "out2")))
         self.assertEqual(pipeline.default_out(os.path.join(self.tmp, "o"), []), os.path.abspath(os.path.join(self.tmp, "o")))
+
+
+class Folders(Base):
+    """Fix plan step 2: output/<Institute Name>/ holds the two workbooks; work/<run_id>/ holds the working files."""
+
+    def test_two_workbooks_at_institute_level_and_working_files_in_work(self):
+        res = self.sit(self.start(["s08_unused_column.xlsx"]))
+        self.sit(res, answer=lambda i: ("left_blank", None, "Asha", "") if i["field"] == "sector" else demo_answer(i))
+        upload, _ = pipeline.pass2(self.run_dir)
+        inst_dir = os.path.join(self.tmp, "out", "Demo Institute of Technology")
+        run_id = os.path.basename(self.run_dir)
+        self.assertEqual(sorted(os.listdir(inst_dir)), ["ops_log_%s.xlsx" % run_id, "upload_%s.xlsx" % run_id, "work"])
+        self.assertEqual((upload, self.ops), (os.path.join(inst_dir, "upload_%s.xlsx" % run_id),
+                                              os.path.join(inst_dir, "ops_log_%s.xlsx" % run_id)))
+        self.assertEqual(os.listdir(os.path.join(inst_dir, "work")), [run_id])
+        self.assertFalse([f for f in os.listdir(self.run_dir) if f.endswith(".xlsx")])      # no workbook among the working files
+        self.assertIn("state.json", os.listdir(self.run_dir))
+
+    def test_an_undo_removes_only_this_runs_upload(self):
+        answer = lambda i: ("left_blank", None, "Asha", "") if i["field"] == "sector" else demo_answer(i)  # noqa: E731
+        self.sit(self.sit(self.start(["s08_unused_column.xlsx"])), answer=answer)
+        first, _ = pipeline.pass2(self.run_dir)
+        first_run = self.run_dir
+        self.sit(self.sit(self.start(["s08_unused_column.xlsx"])), answer=answer)
+        second, _ = pipeline.pass2(self.run_dir)
+        self.assertEqual(os.path.dirname(first), os.path.dirname(second))             # one institute folder
+        self.assertNotEqual(first, second)
+        decide.undo(first_run, [next(iter(pipeline.load_decisions(first_run)))], "Asha")
+        self.assertIsNone(pipeline.pass2(first_run)[0])
+        self.assertFalse(os.path.exists(first))
+        self.assertTrue(os.path.exists(second))                                      # the other run keeps its upload
+
+    def test_a_run_folder_from_the_older_layout_is_refused(self):
+        self.start(["s08_unused_column.xlsx"])
+        old = os.path.join(self.tmp, "output", "INS0001-20260101T0900")              # 1.0.1: run folder right in output/
+        shutil.copytree(self.run_dir, old)
+        for call in (lambda: pipeline.pass2(old), lambda: pipeline.pass1(None, None, None, None, run_dir=old),
+                     lambda: pipeline.show(old) if pipeline.load_state(old) else None):
+            with self.assertRaises(SystemExit) as e:
+                call()
+            self.assertIn("older version", str(e.exception))
+        self.assertEqual(pipeline.main(["pass2", "--run", old]), 2)
+        self.assertEqual(decide.main(["undo", "--run", old, "--id", "Q-x", "--by", "Asha"]), 2)
+        self.assertFalse([f for f in os.listdir(old) if f.endswith(".xlsx")])
+
+    def test_institute_name_made_safe_for_a_folder(self):
+        cases = {"Demo Institute of Technology": "Demo Institute of Technology",
+                 'A/B: "C" <D>?*|': "A B C D", "St. Mary's College.": "St. Mary's College",
+                 "  two   spaces  ": "two spaces", "CON": "INS9", "": "INS9", "???": "INS9", "Pune\tTech": "Pune Tech"}
+        for name, folder in cases.items():
+            self.assertEqual(pipeline.folder_name(name, "INS9"), folder, name)
+
+
+class MasterColumns(Base):
+    """Fix plan step 3: new master columns and lists; a master saved by an older version still loads."""
+
+    def test_a_master_from_before_the_new_columns_still_loads(self):
+        import csv
+        old = os.path.join(self.tmp, "old_master")
+        shutil.copytree(self.master, old)
+        os.remove(os.path.join(old, "column_words.csv"))                          # a list that did not exist yet
+        for name, header, row in (("companies", ["company_id", "company", "sector", "sector_decided", "employer_type", "added_on"],
+                                   ["C-1", "Northwind Systems", "IT Services", "yes", "company", "2026-12-06"]),
+                                  ("roles", ["alias", "role", "role_family"], ["software engineer", "Software Engineer", "Software Engineering"]),
+                                  ("offer_tags", ["scope", "text", "treatment"], ["tag", "PPO", "placement"])):
+            with open(os.path.join(old, name + ".csv"), "w", encoding="utf-8", newline="") as f:
+                csv.writer(f).writerows([header, row])
+        m = Master(old)
+        self.assertEqual((m.company["C-1"]["verified"], m.company["C-1"]["decided_by"], m.company["C-1"]["note"]), ("", "", ""))
+        self.assertEqual(m.role_alias["software engineer"]["decided_by"], "")
+        self.assertEqual(m.t["offer_tags"][0]["offer_type"], "")
+        self.assertEqual(m.t["column_words"], [])
+        cid = m.add_company("Globex Engineering")
+        m.flush_companies()
+        self.assertEqual(Master(old).company[cid]["verified"], "")                # a new company is not verified
+
+    def test_seeded_lists(self):
+        m = Master(self.master)
+        labels = {r["text"]: r["offer_type"] for r in m.t["offer_tags"] if r["scope"] == "tag"}
+        self.assertEqual({k: v for k, v in labels.items() if v},
+                         {"P": "Placement", "PPO": "PPO", "I+PPO": "PPO", "P&I": "Placement"})    # ruling P47
+        default = [r for r in m.t["offer_tags"] if r["scope"] == "default"]
+        self.assertEqual([(r["offer_type"], r["rule"]) for r in default], [("Placement", "offer_type_default")])
+        self.assertIn("Founder", [r["role_family"] for r in m.t["role_families"]])
+        self.assertTrue({"process owner", "solution owner", "product owner"} <= set(m.founder["exclusion"]))
+        words = {(r["table"], r["word"]): r["field"] for r in m.t["column_words"]}
+        self.assertEqual(words[("placements", "ctc")], "pay")
+        self.assertFalse([w for _, w in words if " " in w])                         # single words only
+
+
+class UploadSchema(Base):
+    """Fix plan step 4: upload columns, placement_id from raw cells, offer_type, Title Case values."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+
+    def test_offer_type_comes_from_the_tag_or_the_default(self):
+        res = self.start([self.write("offers.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems (PPO),6\n"
+                                                               "2022-23,B.Tech,Civil Engineering,Globex Engineering (P),7\n"
+                                                               "2022-23,B.Tech,Civil Engineering,Initrode Analytics,8\n")])
+        got = {r["company_name"]: r["offer_type"] for r in res.placements}
+        self.assertEqual(got, {"Northwind Systems": "PPO", "Globex Engineering": "Placement", "Initrode Analytics": "Placement"})
+        for r in res.placements:       # empty until the double-offer step
+            self.assertEqual((r["company_id_2"], r["company_name_2"], r["offer_type_2"], r["note"]), (None, None, None, None))
+
+    def test_company_name_and_sector_sit_beside_the_id(self):
+        res = self.start([self.write("p.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+                                                          "2022-23,B.Tech,Civil Engineering,northwind  systems,7\n")],
+                         [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                              "id-1,B.Tech Civil Engineering,2022,Northwind Systems,Analyst\n")])
+        sector = [i for i in res.pending_items if i["field"] == "sector"][0]
+        self.decide(sector, "changed", "IT Services")
+        res = self.again()
+        rows = [(r["company_name"], r["sector"]) for r in res.placements + res.alumni]
+        self.assertEqual(rows, [("Northwind Systems", "IT Services")] * 3)          # one value per company, every row
+
+    def test_placement_id_is_kept_when_a_reading_changes(self):
+        path = self.write("ids.csv", self.HEAD + "2022-23,B.Tech,CSE,Northwind Systems,6\n"
+                                                 "2022-23,B.Tech,CSE,Northwind Systems,6\n"
+                                                 "2022-23,B.Tech,CSE,Globex Engineering,7\n")
+        res = self.start([path])
+        branch = [i for i in res.pending_items if i["field"] == "branch"][0]
+        self.decide(branch, "changed", "Computer Science and Engineering|Engineering")
+        res = self.again()
+        first = sorted(r["placement_id"] for r in res.placements)
+        self.assertEqual(len(first), 3)
+        base = [i for i in first if i.count("-") == 2]
+        self.assertEqual(len(base), 2)                                             # two different rows
+        self.assertTrue(all(i.startswith("P-2023-") for i in first))
+        self.assertEqual(len([i for i in first if i.endswith("-02")]), 1)          # the identical repeat
+        decide.undo(self.run_dir, [branch["queue_id"]], "Asha")
+        branch = [i for i in self.again().pending_items if i["field"] == "branch"][0]
+        self.decide(branch, "changed", "Computer Engineering|Engineering")         # the same cells read another way
+        res = self.again()
+        self.assertEqual({r["branch"] for r in res.placements}, {"Computer Engineering"})
+        self.assertEqual(sorted(r["placement_id"] for r in res.placements), first)
+
+    def test_placement_id_differs_between_institutes(self):
+        path = self.write("same.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n")
+        one = self.start([path]).placements[0]["placement_id"]
+        self.inst = Master(self.master).add_institute("Other Institute of Technology")
+        two = self.start([path]).placements[0]["placement_id"]
+        self.assertNotEqual(one, two)
+
+    def test_coded_values_are_title_case_even_from_an_older_master(self):
+        import csv
+        old = os.path.join(self.tmp, "old_master")
+        shutil.copytree(self.master, old)
+        with open(os.path.join(old, "degrees.csv"), "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows([["alias", "degree", "degree_level", "program_group"], ["b tech", "B.Tech", "bachelor", "Engineering"]])
+        with open(os.path.join(old, "companies.csv"), "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows([["company_id", "company", "sector", "sector_decided", "employer_type", "added_on"],
+                                     ["C-1", "Lakeside University", "Education", "yes", "education", "2026-12-06"]])
+        m = Master(old)
+        self.assertEqual(m.degree_alias["b tech"]["degree_level"], "Bachelor")
+        self.assertEqual(m.company["C-1"]["employer_type"], "Education")
+        self.assertEqual(Master(self.master).degree_alias["mba"]["degree_level"], "Master")
+
+
+class FounderFamily(Base):
+    """Fix plan step 5: a founder is role family Founder; no separate founder question; not counted as an employee."""
+    ALUMNI = "Alumni ID,Program,Batch,Company,Designation\n"
+
+    def test_founders_are_not_counted_as_alumni_at_a_company(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,MBA,2020,Northwind Systems,Co-Founder\n"
+                                                                "id-2,MBA,2020,Northwind Systems,Proprietor\n"
+                                                                "id-3,MBA,2020,Northwind Systems,Product Owner\n")])
+        self.assertFalse([i for i in res.pending_items if i["raw_value"] in ("Co-Founder", "Proprietor")])   # never asked
+        fam = {a["uuid"]: a["role_family"] for a in res.alumni}
+        self.assertEqual((fam["id-1"], fam["id-2"]), ("Founder", "Founder"))
+        self.assertNotEqual(fam.get("id-3"), "Founder")
+        nw = [c for c in res.companies if c["company_name"] == "Northwind Systems"][0]
+        self.assertEqual(nw["alumni_count"], 1)                     # only the Product Owner works there
+
+    def test_a_founder_like_title_is_asked_once_as_a_role(self):
+        path = self.write("a.csv", self.ALUMNI + "id-1,MBA,2020,Northwind Systems,Business Head\n")
+        res = self.start([], [path])
+        role = [i for i in res.pending_items if i["field"] == "role"]
+        self.assertEqual(len(role), 1)
+        self.assertIn("founder-like word", role[0]["suggestion_reason"])
+        self.assertNotIn("founder", self.fields(res))
+        self.decide(role[0], "changed", "Business Head|Founder")
+        res = self.again()
+        self.assertEqual(res.alumni[0]["role_family"], "Founder")
+        res = self.start([], [path])                                # a new run: the answer is in the master
+        self.assertFalse([i for i in res.pending_items if i["field"] == "role"])
+        self.assertEqual(res.alumni[0]["role_family"], "Founder")
+
+    def test_a_founder_answer_saved_by_an_older_version_is_kept(self):
+        m = Master(self.master)
+        m.t["founder_titles"] += [{"kind": "decided", "text": "chief dreamer", "is_founder": "yes", "decided_by": "Asha", "reason": ""},
+                                  {"kind": "decided", "text": "owner relations lead", "is_founder": "no", "decided_by": "Asha", "reason": ""}]
+        m.save("founder_titles")
+        m = Master(self.master)
+        self.assertTrue(clean.is_founder(m, "Chief Dreamer"))
+        self.assertFalse(clean.is_founder(m, "Owner Relations Lead"))
+
+
+class DegreeInBranch(Base):
+    """Fix plan step 6: no program column, and the branch cell starts with a degree ("B.Tech Civil Engineering")."""
+    HEAD = "Year,Branch,Company,Package (LPA)\n"
+    GAPS_ANSWERED_BEFORE = False
+
+    def test_read_program_splits_a_degree_off_the_branch_text(self):
+        m = Master(self.master)
+        r = clean.read_program(m, self.inst, None, "B.Tech Civil Engineering")
+        self.assertEqual((r["degree"], r["level"], r["branch"], r["group"], r["ask"]),
+                         ("B.Tech", "Bachelor", "Civil Engineering", "Engineering", None))
+        r = clean.read_program(m, self.inst, None, "M.Tech")                       # degree only: the branch is a gap
+        self.assertEqual((r["degree"], r["branch"], r["ask"], r["gap"]), ("M.Tech", "", None, ("branch", "M.Tech")))
+        r = clean.read_program(m, self.inst, None, "Civil Engineering")            # a plain branch is unchanged
+        self.assertEqual((r["degree"], r["branch"], r["gap"]), ("", "Civil Engineering", ("degree", "Civil Engineering")))
+        r = clean.read_program(m, self.inst, None, "B.Tech XYZ")                   # the rest is still asked as a branch
+        self.assertEqual((r["degree"], r["ask"]), ("B.Tech", ("branch", "xyz")))
+        r = clean.read_program(m, self.inst, "MBA", "B.Tech Civil Engineering")     # a program column wins: not split
+        self.assertEqual(r["degree"], "MBA")
+
+    def test_a_known_branch_that_looks_like_a_degree_is_not_split(self):
+        m = Master(self.master)
+        m.t["branches"].append({"institute_id": self.inst, "alias": "ba economics", "branch": "Economics",
+                                "program_group": "Arts and Science"})
+        m.save("branches")
+        r = clean.read_program(Master(self.master), self.inst, None, "BA Economics")
+        self.assertEqual((r["degree"], r["branch"]), ("", "Economics"))
+
+    def test_placement_rows_get_degree_and_branch(self):
+        res = self.start([self.write("p.csv", self.HEAD + "2022-23,B.Tech Civil Engineering,Northwind Systems,6\n"
+                                                          "2022-23,B.E. Mechanical Engineering,Globex Engineering,7\n")])
+        self.assertFalse([i for i in res.pending_items if i["field"] in ("degree", "branch")])
+        got = sorted((r["degree"], r["branch"]) for r in res.placements)
+        self.assertEqual(got, [("B.E.", "Mechanical Engineering"), ("B.Tech", "Civil Engineering")])
+        log = sorted((c["column"], c["before"], c["after"], c["rule"]) for c in res.change if c["column"] != "graduating_year")
+        self.assertEqual(log, [("degree, branch", "B.E. Mechanical Engineering", "B.E. | Mechanical Engineering", "degree_from_branch_text"),
+                               ("degree, branch", "B.Tech Civil Engineering", "B.Tech | Civil Engineering", "degree_from_branch_text")])
+
+
+class ValueAnswers(Base):
+    """Fix plan step 7: every value answer takes accept / correct / Unknown / remove rows (remove only where the
+    question holds rows back), a required field the file does not give is asked once per gap, and pass 2 never
+    makes an upload with a blank required field."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+    GAPS_ANSWERED_BEFORE = False
+
+    def item(self, res, field, raw=None):
+        return [i for i in res.pending_items if i["field"] == field and (raw is None or i["raw_value"] == raw)][0]
+
+    def balance_ok(self, res):
+        return all(r[13] == "OK" for r in pipeline.row_balance(res) if r[13] not in ("",))
+
+    def test_unknown_and_removed_branch(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,XYZ,Northwind Systems,6\n"
+                                                                  "2022-23,B.Tech,QRS,Globex Engineering,5\n"
+                                                                  "2022-23,B.Tech,QRS,Initech Labs,7\n")])
+        self.decide(self.item(res, "branch", "xyz"), "unknown")
+        self.decide(self.item(res, "branch", "qrs"), "removed")
+        res = self.again()
+        self.assertEqual([(r["branch"], r["pay_lpa"]) for r in res.placements], [("Unknown", 6)])
+        gone = [h for h in res.held if h["hold_reason"] == "removed_by_person"]
+        self.assertEqual((len(gone), {h["decision"] for h in gone}, {h["decided_by"] for h in gone}), (2, {"removed"}, {"Asha"}))
+        self.assertNotIn(gone[0]["held_id"], [h["held_id"] for h in res.pending_held])     # nothing waits on them
+        self.assertTrue(self.balance_ok(res))
+        self.assertEqual(res.counts["placements"]["excluded"], 2)
+        # saved for the institute: a new run of the same file removes them again, unasked
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,QRS,Globex Engineering,5\n")])
+        self.assertEqual(([i["field"] for i in res.pending_items if i["field"] == "branch"], len(res.placements)), ([], 0))
+
+    def test_undo_of_a_removal_asks_again(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,QRS,Globex Engineering,5\n")])
+        it = self.item(res, "branch", "qrs")
+        self.decide(it, "removed")
+        res = self.again()
+        self.assertEqual([i["field"] for i in res.pending_items if i["field"] == "branch"], [])
+        decide.undo(self.run_dir, [it["queue_id"]], "Asha")
+        res = self.again()
+        self.assertEqual([i["raw_value"] for i in res.pending_items if i["field"] == "branch"], ["qrs"])
+        self.assertFalse([h for h in res.held if h["hold_reason"] == "removed_by_person"])
+
+    def test_sector_and_role_take_unknown_never_removed(self):
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  "u-1,B.Tech Civil Engineering,2020,Northwind Systems,Growth Wrangler\n")])
+        for f in ("sector", "role"):
+            with self.assertRaises(decide.DecisionError, msg=f):
+                self.decide(self.item(res, f), "removed")
+            self.decide(self.item(res, f), "unknown")
+        res = self.again()
+        a = res.alumni[0]
+        self.assertEqual((a["sector"], a["role"], a["role_family"]), ("Unknown", "Growth Wrangler", "Unknown"))
+
+    def test_a_year_is_never_unknown_but_its_rows_can_be_removed(self):
+        res = self.start([self.write("offers.csv", "Program,Branch,Company,Package (LPA)\n"
+                                                   "B.Tech,Civil Engineering,Northwind Systems,6\n")])
+        it = self.item(res, "year_missing")
+        with self.assertRaises(decide.DecisionError):
+            self.decide(it, "unknown")
+        self.decide(it, "removed")
+        res = self.again()
+        self.assertEqual((res.placements, [h["hold_reason"] for h in res.held]), ([], ["removed_by_person"]))
+        self.assertTrue(self.balance_ok(res))
+
+    def test_offer_tag_unknown_keeps_the_placement_with_offer_type_unknown(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems (XQ),6\n")])
+        self.decide(self.item(res, "offer_tag"), "unknown")
+        res = self.again()
+        r = res.placements[0]
+        self.assertEqual((r["company_name"], r["offer_type"]), ("Northwind Systems", "Unknown"))
+
+    def test_a_degree_gap_is_suggested_from_the_same_branch_and_saved(self):
+        text = self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n2022-23,,Civil Engineering,Globex Engineering,5\n"
+        res = self.start([self.write("p_2022-23.csv", text)])
+        gap = self.item(res, "missing_degree")
+        self.assertEqual(gap["suggestion"], "B.Tech")
+        self.assertIn("1 other row", gap["suggestion_reason"])
+        self.decide(gap, "approved")
+        res = self.again()
+        self.assertEqual(sorted(r["degree"] for r in res.placements), ["B.Tech", "B.Tech"])
+        # a later run fills it from the master, unasked, and says so in change_log
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,,Civil Engineering,Globex Engineering,5\n")])
+        self.assertEqual([i for i in res.pending_items if i["field"] == "missing_degree"], [])
+        self.assertEqual([(c["column"], c["after"], c["rule"], c["decided_by"]) for c in res.change if c["column"] == "degree"],
+                         [("degree", "B.Tech", "degree_for_branch", "master")])
+
+    def test_no_suggestion_when_the_branch_has_two_degrees_elsewhere(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+                                                                  "2022-23,M.Tech,Civil Engineering,Initech Labs,9\n"
+                                                                  "2022-23,,Civil Engineering,Globex Engineering,5\n")])
+        gap = self.item(res, "missing_degree")
+        self.assertEqual(gap["suggestion"], "")
+        self.assertIn("more than one degree", gap["suggestion_reason"])
+        with self.assertRaises(decide.DecisionError):
+            self.decide(gap, "changed", "Bachelor of Magic")         # only a degree the master knows
+        self.decide(gap, "changed", "btech")
+        res = self.again()
+        self.assertEqual(sorted(r["degree"] for r in res.placements), ["B.Tech", "B.Tech", "M.Tech"])
+
+    def test_alumni_with_a_degree_and_no_branch_are_asked_once(self):
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  "u-1,MBA,2020,Northwind Systems,Software Engineer\n"
+                                                  "u-2,MBA,2021,Northwind Systems,Software Engineer\n")])
+        gaps = [i for i in res.pending_items if i["field"] == "missing_branch"]
+        self.assertEqual((len(gaps), gaps[0]["rows_affected"]), (1, 2))
+        self.decide(gaps[0], "unknown")
+        res = self.again()
+        self.assertEqual([a["branch"] for a in res.alumni], ["Unknown", "Unknown"])
+
+    def test_an_unreadable_batch_is_held_and_released_by_a_year(self):
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  "u-1,B.Tech Civil Engineering,#VALUE!,Northwind Systems,Software Engineer\n"
+                                                  "u-2,B.Tech Civil Engineering,,Northwind Systems,Software Engineer\n"
+                                                  "u-3,B.Tech Civil Engineering,2020,Northwind Systems,Software Engineer\n")])
+        held = {h["raw_values"].split(" | ")[0]: h for h in res.pending_held}
+        self.assertEqual({k: h["hold_reason"] for k, h in held.items()}, {"u-1": "batch_unreadable", "u-2": "batch_unreadable"})
+        decide.record(self.run_dir, [held["u-1"]["held_id"]], "changed", "batch=2021", "Asha", kind="held")
+        decide.record(self.run_dir, [held["u-2"]["held_id"]], "removed", None, "Asha", kind="held")
+        res = self.again()
+        self.assertEqual(sorted((a["uuid"], a["graduating_year"]) for a in res.alumni), [("u-1", 2021), ("u-3", 2020)])
+        self.assertTrue(self.balance_ok(res))
+
+    def test_pass2_never_writes_a_blank_required_field(self):
+        res = pipeline.Result()
+        res.placements = [{"placement_id": "P-2023-aaaaaa", "graduating_year": 2023, "degree": "", "branch": "Civil Engineering",
+                           "offer_type": "Placement", "company_name": "Northwind Systems"}]
+        res.alumni = [{"uuid": "u-1", "program_group": "Engineering", "degree": "B.Tech", "degree_level": "Bachelor",
+                       "branch": "Unknown", "graduating_year": None}]
+        self.assertEqual(pipeline.blank_required(res), ["placements P-2023-aaaaaa: degree", "alumni u-1: graduating_year"])
+
+
+class DoubleOffer(Base):
+    """Fix plan step 8 (ruling P45): two companies in one cell stay one row. A person keeps the first, the second or
+    both; both fills company_id_2 / company_name_2 / offer_type_2. One pay: a note. Two pays: a person picks one."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+    TWO = "Acme Castings (P); Globex Engineering (I+PPO)"
+
+    def held_one(self, res):
+        self.assertEqual(len(res.pending_held), 1)
+        return res.pending_held[0]
+
+    def keep(self, h, value):
+        decide.record(self.run_dir, [h["held_id"]], "changed", value, "Asha", kind="held")
+
+    def balance_ok(self, res):
+        return all(r[13] == "OK" for r in pipeline.row_balance(res) if r[13] not in ("",))
+
+    def test_keep_both_with_one_pay_is_one_row_with_a_note(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,\"%s\",6\n" % self.TWO)])
+        h = self.held_one(res)
+        self.assertEqual(h["hold_reason"], "two_companies_in_cell")
+        self.assertIn("a = Acme Castings (P), b = Globex Engineering (I+PPO)", h["suggestion"])
+        for bad in ("company=Acme Castings || company=Globex Engineering", "keep=c"):
+            with self.assertRaises(decide.DecisionError, msg=bad):
+                self.keep(h, bad)
+        self.keep(h, "keep=both")
+        res = self.again()
+        self.assertEqual(len(res.placements), 1)
+        p = res.placements[0]
+        self.assertEqual((p["company_name"], p["offer_type"], p["company_name_2"], p["offer_type_2"], p["pay_lpa"]),
+                         ("Acme Castings", "Placement", "Globex Engineering", "PPO", 6))
+        self.assertTrue(p["company_id_2"].startswith("C"))
+        self.assertTrue(p["note"].startswith("Pay company not clear"))
+        kept = [c for c in res.change if c["rule"] == "two_companies_kept"]
+        self.assertEqual([(c["after"], c["decided_by"]) for c in kept], [("Acme Castings | Globex Engineering", "Asha")])
+        self.assertEqual([a["offer_note"] for a in res.audit], ["P | I+PPO"])
+        b = res.batches[0]
+        # one student, two offers: counted once in the batch, once at each company
+        self.assertEqual((b["students_placed"], b["students_with_two_offers"], b["recruiters"]), (1, 1, 2))
+        self.assertEqual({c["company_name"]: c["students_placed_total"] for c in res.companies},
+                         {"Acme Castings": 1, "Globex Engineering": 1})
+        self.assertTrue(self.balance_ok(res))
+
+    def test_two_pays_are_held_until_a_person_picks_one(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,\"%s\",6 / 8\n" % self.TWO)])
+        h = self.held_one(res)
+        self.keep(h, "keep=both")
+        res = self.again()
+        h = self.held_one(res)                                   # the same row, asked again for the pay
+        self.assertEqual(h["hold_reason"], "two_companies_in_cell")
+        self.assertIn("keep=both;pay=", h["suggestion"])
+        self.assertEqual(res.placements, [])
+        self.keep(h, "keep=both;pay=8")
+        res = self.again()
+        p = res.placements[0]
+        self.assertEqual((p["pay_lpa"], p["company_name_2"]), (8, "Globex Engineering"))
+        self.assertTrue(p["note"].startswith("Two pays in the file"))
+        self.assertTrue(self.balance_ok(res))
+
+    def test_keep_one_company_or_remove_the_row(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD
+                                     + "2022-23,B.Tech,Civil Engineering,\"%s\",6\n" % self.TWO
+                                     + "2022-23,B.Tech,Mechanical Engineering,\"%s\",7\n" % self.TWO
+                                     + "2022-23,B.Tech,Civil Engineering,Initech Labs | Tessellate Cloud,5\n"
+                                     + "2022-23,B.Tech,Civil Engineering,Northwind Systems,4\n"
+                                     + "2022-23,B.Tech,Civil Engineering,NA,4\n")])
+        missing = [h for h in res.pending_held if h["hold_reason"] == "company_missing"][0]
+        with self.assertRaises(decide.DecisionError):                # keep= is only for two companies in one cell
+            self.keep(missing, "keep=a")
+        self.keep([h for h in res.pending_held if h["raw_values"].endswith(" | 6")][0], "keep=a")
+        self.keep([h for h in res.pending_held if h["raw_values"].endswith(" | 7")][0], "keep=b")
+        decide.record(self.run_dir, [h["held_id"] for h in res.pending_held if "Initech" in h["raw_values"]],
+                      "removed", None, "Asha", kind="held")
+        decide.record(self.run_dir, [h["held_id"] for h in res.pending_held if h["hold_reason"] == "company_missing"],
+                      "rejected", None, "Asha", kind="held")
+        res = self.again()
+        got = sorted((p["company_name"], p["offer_type"], p["company_id_2"], p["note"]) for p in res.placements)
+        self.assertEqual(got, [("Acme Castings", "Placement", None, None), ("Globex Engineering", "PPO", None, None),
+                               ("Northwind Systems", "Placement", None, None)])     # no tag: the Placement default
+        self.assertEqual(res.batches[0]["students_with_two_offers"], 0)
+        self.assertEqual(res.counts["placements"]["excluded"], 2)
+        self.assertTrue(self.balance_ok(res))
+
+    def test_an_older_split_answer_keeps_the_row_held(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,\"%s\",6\n" % self.TWO)])
+        h = self.held_one(res)
+        Master(self.master).upsert("held_decisions", {"institute_id": self.inst, "held_id": h["held_id"]},
+                                   {"institute_id": self.inst, "held_id": h["held_id"], "decision": "changed",
+                                    "value": "company=Acme Castings || company=Globex Engineering",
+                                    "decided_by": "Asha", "decided_on": "2026-01-01"})
+        res = self.again()
+        self.assertEqual(res.placements, [])
+        self.assertIn("older answer split this row", self.held_one(res)["suggestion"])
+        self.assertTrue(self.balance_ok(res))
+
+    def test_three_names_in_a_cell_cannot_use_keep(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,A Co; B Co; C Co,6\n")])
+        h = self.held_one(res)
+        self.keep(h, "keep=both")
+        res = self.again()
+        self.assertIn("holds 3 names", self.held_one(res)["suggestion"])
+        self.keep(self.held_one(res), "company=B Co")
+        res = self.again()
+        self.assertEqual([p["company_name"] for p in res.placements], ["B Co"])
+
+
+class CompanyIdentity(Base):
+    """Fix plan step 9: one name inside another is asked with a suggestion; "Acme | India" is asked as one company;
+    one held answer covers identical held cells in its sheet; short_form and placement_with_note answers;
+    a placeholder company ("Others") has a change_log line. Ruling P51: seeded place list, same-sheet reach."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+
+    def rows(self, *companies, year="2022-23"):
+        return "".join("%s,B.Tech,Civil Engineering,\"%s\",6\n" % (year, c) for c in companies)
+
+    def items(self, res, field):
+        return [i for i in res.pending_items if i["field"] == field]
+
+    def test_a_name_inside_another_is_asked_with_a_suggestion(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows(
+            "Vantorix", "Vantorix", "Vantorix", "Vantorix Technology Solutions", "Vantorix NextGen", "Initech Labs"))])
+        asked = {i["raw_value"]: i for i in self.items(res, "company")}
+        self.assertEqual(sorted(asked), ["Vantorix NextGen", "Vantorix Technology Solutions"])
+        cog = [c for c in res.m.t["companies"] if c["company"] == "Vantorix"][0]["company_id"]
+        for it in asked.values():
+            self.assertIn(cog, it["suggestion"])
+            self.assertIn("contains", it["suggestion_reason"])
+        # confirmed in bulk where they are the same; a hiring track may be called its own company
+        self.decide(asked["Vantorix Technology Solutions"], "approved")
+        self.decide(asked["Vantorix NextGen"], "rejected")              # 'new': a different company
+        res = self.again()
+        ids = {p["company_name"]: p["company_id"] for p in res.placements}
+        self.assertEqual(len([p for p in res.placements if p["company_id"] == cog]), 4)
+        self.assertNotEqual(ids["Vantorix NextGen"], cog)
+        self.assertEqual(self.items(res, "company"), [])
+
+    def test_a_place_after_a_bar_is_asked_as_one_company_once_per_cell(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows(*["Harborline Trust Technology|India"] * 8))])
+        self.assertEqual(res.pending_held, [])                     # not held as two companies
+        it = self.items(res, "one_company")
+        self.assertEqual((len(it), it[0]["suggestion"], it[0]["rows_affected"]), (1, "one", 8))
+        self.decide(it[0], "approved")
+        res = self.again()
+        self.assertEqual({p["company_name"] for p in res.placements}, {"Harborline Trust Technology"})
+        self.assertEqual(len(res.placements), 8)
+        self.assertEqual(len([c for c in res.change if c["rule"] == "place_after_bar"]), 8)
+
+    def test_two_real_companies_after_the_one_company_question(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows("Initech Labs | Pune"))])
+        self.decide(self.items(res, "one_company")[0], "changed", "two")
+        res = self.again()
+        self.assertEqual([h["hold_reason"] for h in res.pending_held], ["two_companies_in_cell"])
+
+    def test_one_held_answer_covers_identical_cells_in_the_same_sheet_only(self):
+        two = "Acme Castings; Globex Engineering"
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows(two, two, two)),
+                          self.write("p_2023-24.csv", self.HEAD + self.rows(two, year="2023-24"))])
+        first = [h for h in res.pending_held if "2022-23" in h["source_file"]]
+        self.assertEqual(len(first), 3)
+        done = decide.record(self.run_dir, [first[0]["held_id"]], "changed", "keep=a", "Asha", kind="held")
+        self.assertEqual(len(done), 3)                                 # one answer, three rows, each logged
+        res = self.again()
+        self.assertEqual(len(res.placements), 3)
+        self.assertEqual([h["source_file"] for h in res.pending_held], ["p_2023-24.csv"])   # another sheet: asked
+
+    def test_a_place_learned_from_a_held_answer(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows("Initech Labs; Atlantis"))])
+        h = res.pending_held[0]
+        with self.assertRaises(decide.DecisionError):
+            decide.record(self.run_dir, [h["held_id"]], "changed", "keep=both;place=yes", "Asha", kind="held")
+        decide.record(self.run_dir, [h["held_id"]], "changed", "keep=a;place=yes", "Asha", kind="held")
+        self.assertIn("atlantis", Master(self.master).places)
+        res = self.start([self.write("p_2023-24.csv", self.HEAD + self.rows("Tessellate Cloud | Atlantis", year="2023-24"))])
+        self.assertEqual(len(self.items(res, "one_company")), 1)
+
+    def test_short_form_is_kept_as_an_alias(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows("Ridgeway & Lowe (RL)"))])
+        it = self.items(res, "offer_tag")[0]
+        self.assertIn("short_form", it["options"])
+        self.decide(it, "changed", "short_form")
+        res = self.again()
+        cid = res.placements[0]["company_id"]
+        self.assertEqual((res.placements[0]["company_name"], res.placements[0]["offer_type"]), ("Ridgeway & Lowe", "Placement"))
+        self.assertEqual([c["rule"] for c in res.change if c["column"] == "company"], ["short_form_alias"])
+        # the short form is now another spelling of the company: a later "RL" row is the same company, unasked
+        res = self.start([self.write("p_2023-24.csv", self.HEAD + self.rows("RL", year="2023-24"))])
+        self.assertEqual([p["company_id"] for p in res.placements], [cid])
+
+    def test_placement_with_note(self):
+        cell = "Brightpath Mentors (Interning at Northwind Systems) (15000)"
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows(cell, "Quillfeather (Remote)"))])
+        it = {i["raw_value"]: i for i in self.items(res, "offer_tag")}
+        with self.assertRaises(decide.DecisionError):
+            self.decide(it["Quillfeather (Remote)"], "changed", "placement:Quillfeather")
+        self.decide(it[cell], "changed", "placement_with_note")
+        self.decide(it["Quillfeather (Remote)"], "changed", "placement_with_note:Quillfeather Labs")
+        res = self.again()
+        got = {p["company_name"]: p["note"] for p in res.placements}
+        self.assertEqual(got, {"Brightpath Mentors": "Interning at Northwind Systems, 15000",
+                               "Quillfeather Labs": "Quillfeather (Remote)"})
+        self.assertEqual({p["offer_type"] for p in res.placements}, {"Placement"})
+
+    def test_a_placeholder_company_is_logged(self):
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  "u-1,B.Tech Civil Engineering,2020,Others,Software Engineer\n")])
+        self.assertEqual((res.alumni[0]["company_id"], res.alumni[0]["employer_type"]), (None, "Unknown"))
+        self.assertEqual([(c["before"], c["rule"]) for c in res.change if c["column"] == "company"],
+                         [("Others", "company_placeholder")])
+
+
+class AiSuggestions(Base):
+    """Fix plan step 10: AI proposals, an earlier master's answers as suggestions, an honest signer, verified answers,
+    seniority asked per title with no level word, a warning for one company with two sectors (rulings P46, P52)."""
+    ALUMNI = "Alumni ID,Program,Batch,Company,Designation\n"
+    ROWS = "id-1,MBA,2020,Northwind Systems,Growth Wrangler\nid-2,MBA,2020,Northwind Systems,Senior Analyst\n"
+
+    def items(self, res, field):
+        return [i for i in res.pending_items if i["field"] == field]
+
+    def test_seniority_is_asked_only_for_a_title_with_no_level_word(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + self.ROWS)])
+        self.assertEqual([i["raw_value"] for i in self.items(res, "seniority")], ["Growth Wrangler"])
+        it = self.items(res, "seniority")[0]
+        with self.assertRaises(decide.DecisionError):
+            self.decide(it, "changed", "Boss")                      # only the four levels or unknown
+        self.decide(it, "changed", "mid")
+        res = self.again()
+        self.assertFalse(self.items(res, "seniority"))
+        self.assertEqual({a["uuid"]: a["seniority_level"] for a in res.alumni}, {"id-1": "Mid", "id-2": "Senior"})
+        row = Master(self.master).seniority_title["growth wrangler"]
+        self.assertEqual((row["level"], row["decided_by"], row["verified"]), ("Mid", "Asha", "yes"))
+        decide.undo(self.run_dir, [it["queue_id"]], "Asha")
+        self.assertTrue(self.items(self.again(), "seniority"))     # undo brings the question back
+
+    def test_an_ai_answers_only_sector_role_seniority_and_it_is_not_verified(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + self.ROWS + "id-3,Mystery Degree,2020,Northwind Systems,Analyst\n")])
+        degree = self.items(res, "degree")[0]
+        with self.assertRaises(decide.DecisionError):
+            self.decide(degree, "unknown", by="Claude", reason="not sure")      # a person only
+        gw = lambda f: [i for i in self.items(res, f) if i["raw_value"] == "Growth Wrangler"][0]   # noqa: E731
+        sector, role, level = self.items(res, "sector")[0], gw("role"), gw("seniority")
+        with self.assertRaises(decide.DecisionError):
+            self.decide(sector, "changed", "IT Services", by="Claude")         # no reason
+        self.decide(sector, "changed", "IT Services", by="Claude", reason="Software firm per its website")
+        self.decide(role, "changed", "Growth Wrangler|Marketing", by="Claude", reason="Growth roles are marketing")
+        self.decide(level, "changed", "Mid", by="Claude", reason="Market standard")
+        m = Master(self.master)
+        nw = [c for c in m.t["companies"] if c["company"] == "Northwind Systems"][0]
+        self.assertEqual((nw["sector"], nw["decided_by"], nw["verified"]), ("IT Services", "Claude", ""))
+        self.assertEqual(m.role_alias["growth wrangler"]["verified"], "")
+        res = self.again()
+        # used, and listed to confirm; never pending
+        self.assertFalse([i for i in res.pending_items if i["field"] == "sector" or i["raw_value"] == "Growth Wrangler"])
+        self.assertEqual(sorted(i["field"] for i in res.to_confirm), ["role", "sector", "seniority"])
+        self.assertEqual({a["uuid"]: a["sector"] for a in res.alumni}["id-1"], "IT Services")
+        self.assertIn("AI answers to confirm|3", self.notes_of_ops())
+        conf = {i["field"]: i for i in res.to_confirm}
+        with self.assertRaises(decide.DecisionError):
+            self.decide(conf["sector"], "approved", by="Claude", reason="sure")  # an AI never confirms itself
+        decide.record(self.run_dir, [conf["sector"]["queue_id"], conf["role"]["queue_id"], conf["seniority"]["queue_id"]],
+                      "approved", None, "Asha")               # a person's group approval
+        m = Master(self.master)
+        nw = [c for c in m.t["companies"] if c["company"] == "Northwind Systems"][0]
+        self.assertEqual((nw["sector"], nw["decided_by"], nw["verified"]), ("IT Services", "Asha", "yes"))
+        self.assertEqual((m.role_alias["growth wrangler"]["role_family"], m.role_alias["growth wrangler"]["verified"]),
+                         ("Marketing", "yes"))
+        self.assertEqual(m.seniority_title["growth wrangler"]["verified"], "yes")
+        self.assertEqual(self.again().to_confirm, [])
+
+    def notes_of_ops(self):
+        return " ## ".join("|".join(str(c) for c in r[2:4]) for r in sheet_grid(self.ops, "run_summary"))
+
+    def test_ai_answers_to_confirm_do_not_stop_pass_2(self):
+        res = self.start(["s08_unused_column.xlsx"])
+        res = self.sit(res, answer=lambda i: ("changed", "IT Services", "Claude", "per website") if i["field"] == "sector"
+                       else demo_answer(i))
+        self.assertTrue(res.to_confirm)
+        self.assertFalse(res.pending_items)
+        upload, res = pipeline.pass2(self.run_dir)
+        self.assertTrue(upload and os.path.exists(upload))
+
+    def test_propose_writes_ai_suggestions_and_a_rule_suggestion_stays(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + self.ROWS)])
+        sector, level = self.items(res, "sector")[0], self.items(res, "seniority")[0]
+        path = self.write("p.csv", "queue_id,suggestion,confidence,reason\n"
+                                   "%s,IT Services,high,Its website sells software\n"
+                                   "%s,Boss,high,made up\n"
+                                   "%s,Mid,maybe,unsure\n"
+                                   "Q-NOPE,x,low,y\n" % (sector["queue_id"], level["queue_id"], level["queue_id"]))
+        saved, refused = pipeline.propose(self.run_dir, path)
+        self.assertEqual((saved, len(refused)), ([sector["queue_id"]], 3))
+        res = self.again()
+        s = self.items(res, "sector")[0]
+        self.assertEqual((s["suggestion"], s["suggested_by"], s["confidence"]), ("IT Services", "ai", "high"))
+        self.decide(s, "approved")                                    # a person approves the AI's suggestion
+        self.assertEqual(Master(self.master).company[s["store"]["company_id"]]["verified"], "yes")
+
+    def test_suggest_from_an_earlier_master(self):
+        old = os.path.join(self.tmp, "old_master")
+        shutil.copytree(self.master, old)
+        om = Master(old)
+        cid = om.add_company("Northwind Systems")
+        om.company[cid].update(sector="IT Services", sector_decided="yes", decided_by="Kumar")
+        om.flush_companies()
+        om.upsert("roles", {"alias": "growth wrangler"}, {"alias": "growth wrangler", "role": "Growth Wrangler",
+                                                          "role_family": "Marketing", "decided_by": "Kumar"})
+        om.upsert("seniority_rules", {"kind": "title", "text": "growth wrangler"},
+                  {"kind": "title", "text": "growth wrangler", "level": "Mid"})
+        self.minute += 1
+        self.run_dir, self.ops, res = pipeline.pass1(self.master, self.inst, [], [self.write("a.csv", self.ALUMNI + self.ROWS)],
+                                                     os.path.join(self.tmp, "out"), now=datetime.datetime(2026, 1, 1, 9, 30),
+                                                     suggest_from=old)
+        res = self.again()
+        got = {i["field"]: (i["suggestion"], i["suggested_by"]) for i in res.pending_items
+               if i["field"] == "sector" or i["raw_value"] == "Growth Wrangler"}
+        self.assertEqual(got["sector"], ("IT Services", "earlier master"))
+        self.assertEqual(got["role"], ("Growth Wrangler|Marketing", "earlier master"))
+        self.assertEqual(got["seniority"], ("Mid", "earlier master"))
+        # nothing is copied: the run's master learns only from a decision
+        self.assertEqual(Master(self.master).role_alias.get("growth wrangler"), None)
+        with self.assertRaises(SystemExit):
+            pipeline.pass1(self.master, self.inst, [], [self.write("b.csv", self.ALUMNI + self.ROWS)],
+                           os.path.join(self.tmp, "out"), suggest_from=self.tmp)       # not a master folder
+
+    def test_an_ai_not_a_company_answer_is_on_the_confirm_list(self):
+        # found by the step-10 eval: "Self" answered not_a_company by the AI dropped out of the run's companies
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,MBA,2020,Self,Founder\n")])
+        sector = self.items(res, "sector")[0]
+        self.decide(sector, "changed", "not_a_company", by="Claude", reason="Self-employed, not an employer")
+        res = self.again()
+        self.assertEqual([(i["field"], i["suggestion"]) for i in res.to_confirm], [("sector", "not a company")])
+        self.decide(res.to_confirm[0], "approved")
+        self.assertEqual(self.again().to_confirm, [])
+
+    def test_one_company_with_two_sectors_is_warned(self):
+        m = Master(self.master)
+        cid = m.add_company("Northwind Systems")
+        m.company[cid].update(sector="IT Services", sector_decided="yes")
+        m.flush_companies()
+        m.t["companies"].append(dict(m.company[cid], sector="Consulting"))   # what a git merge of two answers leaves
+        m.save("companies")
+        res = self.start([], [self.write("a.csv", self.ALUMNI + self.ROWS)])
+        self.assertIn("Company with two sectors|Northwind Systems", self.notes(res))
+
+
+# ============================================================ step 11: heading words and the heading row
+
+class HeadingWords(Base):
+    def test_a_column_word_maps_a_heading_no_alias_knows(self):
+        path = self.write("w_2022-23.csv", "Branch,Name of Recruiting Organisation,Package (LPA)\n"
+                                           "Civil Engineering,Northwind Systems,6.5\n")
+        res = self.start([path])
+        self.assertEqual(self.layout_items(res), [])
+        row = self.mapping(res)["Name of Recruiting Organisation"]
+        self.assertEqual((row["standard_field"], row["decided_by"]), ("company", "column word"))
+        self.assertEqual(len(res.placements), 1)
+
+    def test_a_word_another_column_already_claims_is_asked(self):
+        path = self.write("w_2022-23.csv", "Branch,Company,Company Type,Package (LPA)\n"
+                                           "Civil Engineering,Northwind Systems,Private,6.5\n")
+        res = self.start([path])
+        items = self.layout_items(res)
+        self.assertEqual([i["raw_value"] for i in items], ["Company Type"])
+        self.assertIn("so does Company", items[0]["suggestion_reason"])
+        self.assertEqual(self.mapping(res)["Company"]["standard_field"], "company")
+
+    def test_words_naming_two_fields_are_asked(self):
+        path = self.write("w_2022-23.csv", "Program Stream,Company,Package (LPA)\nB.Tech CSE,Northwind Systems,6.5\n")
+        res = self.start([path])
+        items = self.layout_items(res)
+        self.assertEqual([i["raw_value"] for i in items], ["Program Stream"])
+        self.assertIn("more than one field (branch, program)", items[0]["suggestion_reason"])
+
+    def test_a_known_field_whose_values_do_not_fit_keeps_the_question(self):
+        # "Placement Year" names year, but the values under it are names: row 1 is not plainly the heading
+        path = self.write("w_2022-23.csv", "Placement Year,Wing,Amount\nNorthwind Systems,Civil,6.5\nGlobex Engineering,Civil,4\n")
+        res = self.start([path])
+        self.assertIn("header_row", self.fields(res))
+        self.assertNotIn("Heading row by shape", [x[1] for x in res.run.summary])
+
+    def test_a_row_with_no_numbers_under_it_keeps_the_question(self):
+        path = self.write("w_2022-23.csv", "Firm,Wing,Remarks\nNorthwind Systems,Civil,ok\n")
+        res = self.start([path])
+        self.assertIn("header_row", self.fields(res))
+
+    def test_one_heading_question_for_sheets_of_one_layout(self):
+        rows = [["Firm", "Wing", "Remarks"], ["Northwind Systems", "Civil", "ok"]]
+        make_samples.xlsx("two.xlsx", [("2021-22", rows), ("2022-23", rows)], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "two.xlsx")])
+        items = [i for i in res.pending_items if i["field"] == "header_row"]
+        self.assertEqual(len(items), 1)
+        self.assertIn("Same layout on 2 sheets: 2021-22, 2022-23", items[0]["raw_value"])
+        self.decide(items[0], "approved")
+        res = self.again()
+        self.assertNotIn("header_row", self.fields(res))               # one answer, both sheets
+        self.assertEqual({(r["source_sheet"], r["raw_header"]) for r in res.run.mapping if r["raw_header"] == "Firm"},
+                         {("2021-22", "Firm"), ("2022-23", "Firm")})
+
+    def test_a_typed_row_number_is_saved_for_every_sheet_of_the_layout(self):
+        rows = [["Firm", "Wing", "Remarks"]] + [["Northwind Systems", "Civil", "ok"]] * 3
+        make_samples.xlsx("two.xlsx", [("2021-22", rows), ("2022-23", rows)], out=self.tmp)
+        res = self.start([os.path.join(self.tmp, "two.xlsx")])
+        item = [i for i in res.pending_items if i["field"] == "header_row"][0]
+        self.assertNotIn("row 4", item["options"])
+        self.assertEqual(len(item["store"]["row_keys"]), 2)
+        self.decide(item, "changed", "row 4")                           # a row the tool did not offer
+        m = Master(self.master)
+        self.assertEqual({m.answer(self.inst, k) for k in item["store"]["row_keys"]}, {"4"})
+
+
+# ============================================================ step 12: trailing empty rows
+
+class TrailingRows(Base):
+    def counts(self, res, where):
+        return {x[1]: x[2] for x in res.run.summary
+                if x[1] in ("Rows read", "Blank rows", "Trailing empty rows", "Data rows") and str(x[3]).startswith(where)}
+
+    def test_empty_rows_after_the_data_are_reported_apart(self):
+        path = self.write("t_2022-23.csv", "Company,Branch,Package (LPA)\nNorthwind Systems,Civil Engineering,6.5\n"
+                                           ",,\nGlobex Engineering,Civil Engineering,7\n" + ",,\n" * 5)
+        res = self.start([path])
+        k = self.counts(res, "t_2022-23.csv")
+        self.assertEqual(k, {"Rows read": 9, "Blank rows": 1, "Trailing empty rows": 5, "Data rows": 2})
+        note = [x[3] for x in res.run.summary if x[1] == "Trailing empty rows"][0]
+        self.assertIn("after the last filled row 4", note)
+        self.assertEqual(len(res.placements), 2)                         # nothing lost
+
+    def test_no_trailing_rows_is_a_zero_line(self):
+        path = self.write("t_2022-23.csv", "Company,Branch,Package (LPA)\nNorthwind Systems,Civil Engineering,6.5\n")
+        k = self.counts(self.start([path]), "t_2022-23.csv")
+        self.assertEqual((k["Blank rows"], k["Trailing empty rows"]), (0, 0))
+
+    def test_a_footer_row_is_the_last_filled_row(self):
+        path = self.write("t_2022-23.csv", "Company,Branch,Package (LPA)\nNorthwind Systems,Civil Engineering,6.5\n"
+                                           "Total,,6.5\n,,\n,,\n")
+        res = self.start([path])
+        k = self.counts(res, "t_2022-23.csv")
+        self.assertEqual((k["Blank rows"], k["Trailing empty rows"], k["Data rows"]), (0, 2, 1))
+
+
+def sheet_grid(path, name):
+    for sh in read_xlsx(path):
+        if sh.name == name:
+            return sh.grid
+    raise KeyError(name)
 
 
 if __name__ == "__main__":

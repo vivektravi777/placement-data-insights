@@ -1,6 +1,6 @@
 # Design: placement clean-up tool
 
-Status: version 3, built (P25). Tested on made-up files only; the first real run is Vivek's. What the build added beyond the rulings: section 18.
+Status: version 3, built (P25); skill 3.3.2 after the fixes from the first real run (P46 to P55, section 20). Tested on made-up files only; real runs are Vivek's. What the build added beyond the rulings: section 18.
 Column-by-column detail: `docs/output_structure.md`.
 
 ## 1. What this is
@@ -16,11 +16,13 @@ lists. It never holds an institute's raw files or outputs.
 
 ## 2. Two workbooks per run
 
-Both carry the same `run_id`.
+Both carry the same `run_id`. They sit in `<folder of the first input file>/output/<Institute Name>/`
+as `ops_log_<run_id>.xlsx` and `upload_<run_id>.xlsx`; the run's working files sit in
+`output/<Institute Name>/work/<run_id>/` (P46).
 
 | Workbook | For | Sheets | Made in |
 |---|---|---|---|
-| Ops log | Ops team | `README`, `run_summary`, `column_mapping`, `held_rows`, `review_queue`, `change_log`, `audit` | Pass 1, refreshed in pass 2 |
+| Ops log | Ops team | `README`, `run_summary`, `column_mapping`, `held_rows`, `review_queue`, `change_log`, `audit`, `row_balance`, `before_after`, `suggestions` | Pass 1, refreshed in pass 2 |
 | Upload | The platform | `placements_clean`, `alumni_clean`, `company_summary`, `batch_summary`. Nothing else | Pass 2 only |
 
 ## 3. Two passes with a review sitting
@@ -41,7 +43,7 @@ Cleaning only ever sees standard fields, never raw headers.
 |---|---|---|
 | Intake | Ops person picks or confirms the institute. A new institute gets an ID once | Person |
 | Pass 1 | Read raw files. Apply everything `master/` already settles; log each fix in `change_log`. Everything ambiguous goes to `review_queue` or `held_rows`. Writes the ops log workbook only | Tool |
-| Review sitting | The skill shows each pending item (raw value, suggestion with reason, rows affected) and takes the decision: approved, changed, rejected, or left blank on purpose. Each decision is saved to `master/` | Person. The skill never decides |
+| Review sitting | The AI researches each value question first and proposes an answer with a confidence and reason. The skill shows each pending item (raw value, suggestion, rows affected) and takes the decision: approved, changed, unknown (saved as `Unknown`), removed (the rows are kept out, listed in `held_rows`), or rejected. Each decision is saved to `master/` | Person. The AI may sign only sector, role and seniority, under its own name, when the person asks; those answers are used but unverified until a person confirms them (P46, P52) |
 | Pass 2 | Runs only if nothing is pending. Otherwise stops and lists what is pending. Writes the upload workbook and refreshes the ops log | Tool |
 
 Pass 1 can be re-run at any time. It reads only the raw files and `master/`, so "pending"
@@ -53,7 +55,7 @@ A column stays only if the upload or one of the 13 insights needs it.
 
 | Action | Applies to |
 |---|---|
-| Keep | Record IDs, `institute_id`, `company_id`, clean values |
+| Keep | Record IDs, `company_id` with `company_name` and `sector` beside it, clean values in Title Case. No `institute_id` column (one upload is one institute) |
 | Move to `audit` | Every raw value, `source_file`, `source_sheet`, `source_row`, `offer_note` |
 | Move to `change_log` | Status (clean, auto-fixed), reasons, sector or role status, what changed and why |
 | Drop | Values worked out from another column (for example `salary_band`) |
@@ -64,14 +66,14 @@ Every row in the upload workbook is settled, so it has no status column. `pay_lp
 
 | # | Insight | Sheet | Columns |
 |---|---|---|---|
-| 1 | Year over year | `batch_summary` | `students_placed`, `recruiters`, `pay_median` |
+| 1 | Year over year | `batch_summary` | `students_placed`, `students_with_two_offers`, `recruiters`, `pay_median` |
 | 2 | Top, repeat, stopped recruiters | `company_summary` | `students_placed_total`, `years_active`, `last_seen_year`, `recruiter_status` |
 | 3 | Branches | `placements_clean` | `branch`, `pay_lpa`, `graduating_year` |
 | 4 | Salary bands and median | `batch_summary` | band count columns, `pay_median` |
 | 5 | Placement sector mix | `placements_clean` + `company_summary` | `company_id` -> `sector` |
-| 6 | Where alumni work | `alumni_clean` + `company_summary` | `company_id`, `employer_type` -> `company`, `sector` |
+| 6 | Where alumni work | `alumni_clean` | `company_id`, `company_name`, `sector`, `employer_type` |
 | 7 | Roles and seniority | `alumni_clean` | `role`, `role_family`, `seniority_level`, `branch`, `degree`, `program_group` |
-| 8 | Entrepreneurs | `alumni_clean` | `is_founder` |
+| 8 | Entrepreneurs | `alumni_clean` | `role_family` = Founder (`is_founder` dropped, P46) |
 | 9 | Courses beyond B.Tech | `alumni_clean` | `program_group`, `degree`, `degree_level` |
 | 10 | Untapped companies | `company_summary` | `alumni_count`, `students_placed_total`, `is_untapped` |
 | 11 | Recruiters that keep alumni | `company_summary` | `has_alumni_today` |
@@ -88,8 +90,8 @@ Stable across runs. Never a row counter.
 |---|---|---|---|
 | `institute_id` | Assigned once when the institute is first confirmed. Univariety's own ID if they have one (open question for them). Stored with the institute name; intake matches by name and asks for the ID only when unclear | `INS0001` | `master/institutes.csv` |
 | `company_id` | Assigned once, the first time a company is saved to the master. Looked up by spelling on every later run | `C-4F9A1C07` | `master/companies.csv`, spellings in `master/company_aliases.csv` |
-| `placement_id` | `institute_id` + graduating year + fingerprint of the row's clean values (degree, branch, `company_id`, pay) + occurrence number among identical rows | `INS0001-2021-7F3A9C2E-03` | Not stored; rebuilt identically each run |
-| `alumni_record_id` | `institute_id` + the alumni UUID | `INS0001-bf532eef-...` | Not stored |
+| `placement_id` | `P-` + graduating year + 6 hex characters from the institute and the row's raw cell values; the first of identical rows is bare, repeats get `-02`, `-03` (P46, P48) | `P-2020-a3f9c2`, `P-2020-a3f9c2-02` | Not stored; rebuilt identically each run |
+| `uuid` (alumni) | The alumni UUID from the file, unchanged, no prefix | `bf532eef-...` | Not stored |
 | `run_id` | `institute_id` + date and time pass 1 started | `INS0001-20261206T1530` | Both workbooks |
 
 How a company gets its ID:
@@ -102,9 +104,9 @@ How a company gets its ID:
 
 Limits of `placement_id`, stated plainly:
 
-- It is built from clean values. If a master decision is later changed (a branch remapped,
-  two companies merged), the IDs of the affected rows change on the next run.
-- Identical rows get occurrence numbers 01, 02, 03. Which physical row is "02" does not
+- It is built from raw cell values, so a later master decision (a branch remapped, two
+  companies merged) does not change it. A corrected raw file does.
+- Identical rows: the first is bare, then `-02`, `-03`. Which physical row is "02" does not
   matter, because the rows are identical.
 - Row order in the file does not affect IDs. The same file uploaded again gives the same IDs.
 
@@ -112,8 +114,9 @@ Limits of `placement_id`, stated plainly:
 
 | Tag in the company cell | Treatment |
 |---|---|
-| No tag | One placed student |
-| `(P)`, `(PPO)`, `(I+PPO)`, `(P&I)` | Counts as a placement. Tag moved to `audit.offer_note` |
+| No tag | One placed student, `offer_type` Placement (rule `offer_type_default`) |
+| `(P)`, `(P&I)` / `(PPO)`, `(I+PPO)` | Counts as a placement, `offer_type` Placement / PPO (P47). Tag kept in `audit.offer_note` |
+| Two companies in one cell | Held; the person keeps A, B, both (one row, second company in `company_id_2`, `company_name_2`, `offer_type_2`) or removes it. Never split into two rows (P46) |
 | Internship-only wording | `out_of_scope`, goes to `held_rows` |
 | `(I)` alone | Never read as internship. It can mean India, as in "... Software (I) Pvt. Ltd.". Goes to `review_queue` |
 | Any other bracket text | `review_queue` |
@@ -123,9 +126,11 @@ Too few rows carry tags to report internships as an insight.
 ## 8. What is held
 
 Only rows that cannot be trusted: company missing, pay unreadable, two companies in one
-cell, out-of-scope rows, a UUID repeated with conflicting values. A row missing only a
-sector or a role is not held; the field is settled in the sitting (a value, or blank on
-purpose).
+cell, out-of-scope rows, a UUID repeated with conflicting values, an alumni batch that is
+not a year (`batch_unreadable`). A row missing only a sector or a role is not held; the field
+is settled in the sitting (a value, or `Unknown`). A missing degree or branch is asked
+(`missing_degree`, `missing_branch`), and pass 2 refuses any blank required field. Rows a
+person removes stay in `held_rows` as `removed_by_person`, so the row balance still adds up.
 
 ## 9. Where values come from
 
@@ -150,8 +155,8 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/branches.csv` (has `institute_id` column) | Common full branch names | Yes; short codes per institute |
 | `master/roles.csv` | Empty | Yes |
 | `master/role_families.csv` | A general family list | Rarely |
-| `master/seniority_rules.csv` | Level keywords. Founder and owner words are not levels; they are read by `is_founder` | Rarely |
-| `master/founder_titles.csv` | Founder, Co-founder, Owner, Business Owner; exclusions such as Business Analyst, Product Owner (P25) | Yes; AI and sitting decisions are saved here |
+| `master/seniority_rules.csv` | Level keywords. Founder and owner words are not levels; founder titles get role family Founder | Yes; title rows from the `seniority` question |
+| `master/founder_titles.csv` | Founder, Co-founder, Owner, Business Owner, Proprietor, Entrepreneur; exclusions such as Business Analyst, Product, Process and Solution Owner (P25, P46) | Fixed rule; new founder-like titles are asked as `role` items |
 | `master/offer_tags.csv` | Placement tags: P, PPO, I+PPO, P&I. Internship-only words: Internship, Intern, Internship only. `(I)` is in neither list | Yes |
 | `master/placeholders.csv` | Blank values (Others, NA, N/A, ...), footer words, legal suffixes | Rarely |
 | `master/salary_bands.csv` | <4, 4-6, 6-10, 10-20, 20+ | By ruling only |
@@ -161,10 +166,20 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/held_decisions.csv` | Empty | Yes; row-level rulings such as how to split a two-company cell |
 | `master/settings.csv` | Recruiter window 2 years; minimum batch 30; pay: 100000 or more is rupees per year, results above 200 LPA or below 0.5 LPA are held | By ruling only |
 
-`master/` is the team's shared memory and lives in git (P32). The skill pulls before a run
-and, on the person's yes, commits and pushes `master/` after the sitting. `.gitattributes`
-keeps both people's rows when two people add to one list; an exact repeat is read once. A
-run that must not be shared uses a private copy: `--master output/master`.
+`master/` is the team's one shared memory and lives in git (P32, P46), real company names
+included. The skill pulls before a run and, on the person's yes, commits and pushes `master/`
+after the sitting. `.gitattributes` keeps both people's rows when two people add to one list;
+an exact repeat is read once. A private trial copy (`--master <input folder>/output/master`)
+is used only when the person asks; an earlier master's answers come back into a shared run as
+suggestions only (`--suggest-from`).
+
+Added after the first real run (P46 to P54): `companies.csv` carries `verified`,
+`decided_by`, `note` (a company a person confirms is verified and never asked again);
+`roles.csv` and `seniority_rules.csv` carry `decided_by` and `verified` (title rows hold the
+levels people gave plain titles); `role_families.csv` has Founder; `founder_titles.csv` adds
+Proprietor and Entrepreneur and excludes Process and Solution Owner; `offer_tags.csv` has
+`offer_type` labels and the blank-tag default; new `column_words.csv` (heading words that name
+one field) and `place_words.csv` (places, so `Acme|India` is one company). 20 lists.
 
 Branch lookup: the institute's own row first, then the global row. Ambiguous or unknown
 codes are flagged, never guessed.
@@ -231,18 +246,20 @@ P16 it must come up in the first real run and be settled in the sitting.
 
 | # | Doubt | Ruling |
 |---|---|---|
-| 1 | Company name and sector on rows | `company_id` on every row; name and sector once per company in `company_summary`. Raw files carry names only; the master maps each spelling to its ID; the upload carries the ID because the platform does not have our master |
+| 1 | Company name and sector on rows | Changed by P46: `company_id`, `company_name` and `sector` on every row (one value per company), and once per company in `company_summary`. The upload carries the ID because the platform does not have our master |
 | 2 | Three flags in `company_summary` | Keep `recruiter_status`, `is_untapped`, `has_alumni_today` |
 | 3 | Sitting volume | Sector and role items are shown in groups (about 15; approve all or name exceptions). Company identity, branch and held rows stay one at a time |
 | 4 | `company_id` format | Generated code, for example `C-4F9A1C07` |
 | 5 | Founder titles | Changed by P25: Founder, Co-founder, Owner and Business Owner count as founders, alone or combined with another title. CEO alone is not a founder title; it counts only when the same title also has Founder or Co-founder. "Business" alone goes to the sitting. Business Analyst, Product Owner and similar job titles are employees. For other titles containing these words the AI reads the title and decides when it is clear, logging the decision and reason and saving it to the master; when unclear it is asked in the sitting. Ops may edit the list later |
-| 6 | Plain titles with no level word | Seniority blank unless a person has listed that title in the seniority master |
+| 6 | Plain titles with no level word | Changed by P46 and P52: asked once as a `seniority` item; the AI proposes the market level, a person confirms; saved as a title row in the seniority master |
 | 7 | Alumni counted in `batch_summary` | Engineering program group only |
 | 8 | Part 1 issue list in the repo | Stays until the end (P10) |
 | 9 | Institutes master | Stores institute ID and institute name. At intake the tool matches the name the ops person gives; only when the match is unclear does it ask for the ID |
 
-Doubt 5 is the one place the AI decides without a person. Every such decision is saved,
-so a second run gives the same answer and ops can overturn it.
+Doubt 5 is superseded (P46, step 5): founder titles are a fixed master rule (role family
+Founder), and a new founder-like title is asked as a `role` item. No place is left where the
+AI decides without a person; an AI answer to sector, role or seniority is saved unverified
+and listed for a person to confirm.
 
 ## 16. Layout stage: read any file layout safely (P23)
 
@@ -508,7 +525,7 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 29 | "and" vs "&" (P32) | The close-match check ignores the word "and", so "Hale & Co" then "Hale and Co" is asked, never merged. Side effect: "Sand and Stone" is also asked against "Sandstone" | A question costs one click; a silent split costs a wrong recruiter count |
 | 36 | A counts sheet that is expanded (P34) | Each record has blank pay; branch and program only if the sheet has those columns. It is counted in `students_placed` and in the company's count, and sits in no salary band; a year with no pay at all has a blank `pay_median`. A cell that is not a whole number refuses the sheet. `run_summary` says the records have no pay | No pay is invented. Blank pay in the upload is new and comes only from this choice |
 | 37 | Two people add to one master list | `.gitattributes` (`merge=union`) keeps both people's rows; an exact repeat is read once | Otherwise every shared sitting ends in a git conflict |
-| 38 | Known limit: two different answers for one entry | If two people give one company two sectors, both rows stay after the merge and the later row wins, with no warning | Not built: a check that lists such pairs. Rare while the team is small |
+| 38 | Known limit: two different answers for one entry | If two people give one company two sectors, both rows stay after the merge and the later row wins | Since 3.2.0 `run_summary` warns when one company has two sectors |
 | 39 | Two people add an institute at the same time | Both get the same next ID (`INS0003`). The tool stops with a clear message until a person gives one of them a new ID | A shared ID would mix two institutes' answers |
 | 40 | Lower pay limit (P35, fourth check) | A result below 0.5 LPA is held (`pay_unreadable`): `6` under a rupees-per-year heading is 6 rupees a year. Zero is checked after rounding, so a pay of 0 never reaches the upload. Not applied to a pay typed by a person. `pay_lpa_min` in `master/settings.csv` | The 0.5 figure is Claude's detail: say if wrong |
 | 41 | Unit glued to the number | `6LPA`, `6lakhs`, `45000pm` and `6 L` state the cell's unit, the same as `6 LPA`. A lone L counts only straight after a number. `1.2 L per month` is held like `1.2 lakh per month` | `6LPA` under a rupee heading was becoming 0.0001 LPA |
@@ -524,7 +541,7 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 51 | Pay cells are read by one shape | A text cell is read only as: rupee word, number, optional second number of a range, unit words. `.5`, `L1`, `40-50k`, `2-3 years`, `6 USD` do not fit and are held. Lakh with month in one cell is held in every spelling (`6 L p m`) | The old check listed what to refuse, and each new spelling slipped through as a wrong pay |
 | 52 | A cell's own words against the column | `600000 per annum` in a column of monthly rupees is rupees per year. `Rs 150` or `45,000/-` under an LPA column is held: the cell says rupees | The column's unit was being applied over what the cell says |
 | 53 | Heading-row answers | The whole answer must be `row 4`, `rows 1-2` or `skip`. A sentence such as "skip row 1, the heading is row 2" is refused, never half-read | That sentence was saved as skip, and the whole sheet was dropped |
-| 54 | Known limit: typed pay | A pay typed by a person for a held row skips the 200 and 0.5 LPA limits, so `pay=99999` is saved as 99999 LPA | Follows row 28. Vivek's call whether typed pay should keep the limits |
+| 54 | Typed pay (stale, fixed in 1.0.1) | A typed pay is checked against the 0.5 and 200 LPA limits like any other; outside them the row stays held. `pay_confirmed=yes` takes a rare pay (D58, section 19.6) | Kept for the record |
 
 ## 19. Ready for the first real-data test (P38, P39)
 
@@ -607,3 +624,22 @@ with no unit stay held.
 Open suspicions from the check, not acted on: `23-24` in a pay column reads as a 23 to 24
 LPA range; `600000 per month` reads as 72 LPA; `12-2023` raises a range question before it
 is held.
+
+## 20. After the first real run (P46 to P55, skill 1.0.2 to 3.3.2)
+
+The first private run balanced every row but its upload was not upload-ready. Vivek listed
+30 issues; the fixes were built in 12 steps, each with tests (120 -> 177) and a compare
+against the version before. Decisions D68 to D80.
+
+| Area | Rule now |
+|---|---|
+| Master | One master in git, real names included. Private trial only on request; `--suggest-from` turns an earlier master into suggestions |
+| Who decides | The AI researches and proposes (`pipeline.py propose`); a person decides. The AI may sign sector, role, seniority only, unverified, listed on a confirm list that does not block pass 2 |
+| Answers | approve / change / `Unknown` / remove rows (blocking items only) / reject. Every answer saved to the master |
+| Folders | `output/<Institute Name>/` holds the two workbooks; `work/<run_id>/` the working files |
+| Upload | No `institute_id`; `company_name` and `sector` beside `company_id`; `offer_type`; one row with `_2` columns for two companies; `students_with_two_offers`; Title Case; `uuid` raw; `placement_id` `P-<year>-<6 hex>` |
+| Required fields | Asked when missing; pass 2 refuses any blank |
+| Founder | Role family Founder by fixed rule |
+| Company identity | Name inside name is asked; `X|place` asked as one company; one held answer covers identical cells in the same file and sheet |
+| Layout | Heading words name one field when no other column claims it; a plain heading row needs no question; one heading question per layout |
+| Row count | Trailing empty rows reported on their own line |

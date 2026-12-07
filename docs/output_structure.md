@@ -1,6 +1,6 @@
 # Output structure: every sheet, every column
 
-Status: version 3, built (P25). Upload workbook unchanged. All example values are made up. No real data was used.
+Status: skill 3.3.2 (upload columns changed in 2.0.0 and 3.0.0, P46 to P51). All example values are made up. No real data was used.
 
 Decision per column: **Keep**, **Move** (to an ops sheet) or **Drop**.
 All doubts are ruled; see `docs/design.md` section 15.
@@ -9,97 +9,97 @@ All doubts are ruled; see `docs/design.md` section 15.
 
 # Upload workbook
 
+Coded values are in Title Case (P48). No `institute_id` column anywhere: one upload is one
+institute (P46).
+
 ## `placements_clean` - one row per placed student
 
 | Column | Type | Example | Decision | Why |
 |---|---|---|---|---|
-| `placement_id` | text | `INS0001-2021-7F3A9C2E-01` | Keep | Record ID |
-| `institute_id` | text | `INS0001` | Keep | Which institute |
+| `placement_id` | text | `P-2021-a3f9c2`, repeats `P-2021-a3f9c2-02` | Keep | Record ID from the raw cells; a later master change does not move it |
 | `graduating_year` | whole number | `2021` | Keep | Insights 1, 3, 12, 13 |
 | `degree` | text | `B.Tech` | Keep | Scope of the placement data |
 | `branch` | text | `Computer Engineering` | Keep | Insight 3 |
+| `offer_type` | text | `Placement` / `PPO` / `Unknown` | Keep | From the offer tag; no tag = `Placement` |
 | `company_id` | text | `C-4F9A1C07` | Keep | Insights 1, 2, 5, 10-13 |
+| `company_name` | text | `Northwind Systems` | Keep | Beside the ID so the row reads on its own (P46) |
+| `sector` | text | `IT Services` | Keep | Insight 5; one value per company |
+| `company_id_2`, `company_name_2`, `offer_type_2` | text or blank | `C-A07713EE` | Keep | Second company when a person kept both names of one cell; the row stays one student |
 | `pay_lpa` | number or blank | `7.5` | Keep | Insights 1, 3, 4. Always LPA: `800000` in the file is `8` here. Blank only for a record from a counts sheet a person chose to expand |
-| `company` | text | `Northwind Systems` | Drop | Worked out from `company_id`; lives in `company_summary` |
-| `sector` | text | `IT Services` | Drop | Worked out from `company_id`; lives in `company_summary` |
+| `note` | text or blank | `Pay company not clear` | Keep | Bracket text a person sent to the note, or a two-company note |
 | `academic_year` | text | `2020-21` | Drop | Worked out from `graduating_year` |
 | `salary_band` | text | `6-10` | Drop | Worked out from `pay_lpa`; applied in `batch_summary` |
-| `offer_note` | text | `I+PPO` | Move to `audit` | No insight reads it |
+| `offer_note` | text | `I+PPO` | Move to `audit` | The raw tag |
 | `source_file`, `source_sheet`, `source_row` | | `2020-21`, `14` | Move to `audit` | Trace, not insight |
 | `degree_raw`, `branch_raw`, `company_raw`, `pay_raw` | text | `Northwind systems ` | Move to `audit` | Raw values |
-| `row_status`, `status_reasons`, `sector_status` | text | `auto_fixed` | Move to `change_log` | Every uploaded row is settled |
 
-Result: **7 columns**.
+Result: **13 columns**.
 
 ## `alumni_clean` - one row per alumni record
 
 | Column | Type | Example | Decision | Why |
 |---|---|---|---|---|
-| `alumni_record_id` | text | `INS0001-9c1e...` | Keep | Record ID; contains the UUID |
-| `institute_id` | text | `INS0001` | Keep | Which institute |
+| `uuid` | text | `9c1e...` | Keep | The alumni UUID from the file, unchanged |
 | `program_group` | text | `Engineering` | Keep | Insights 7, 9 |
 | `degree` | text | `MBA` | Keep | Insight 9 |
-| `degree_level` | text | `master` | Keep | Insight 9 |
+| `degree_level` | text | `Master` | Keep | Insight 9 |
 | `branch` | text | `Mechanical Engineering` | Keep | Insight 7 |
-| `graduating_year` | whole number or blank | `2021` | Keep | Insight 13 |
+| `graduating_year` | whole number | `2021` | Keep | Insight 13. A batch that is not a year is held, never blank |
 | `company_id` | text or blank | `C-4F9A1C07` | Keep | Insights 6, 10, 11, 13 |
-| `employer_type` | text | `company` / `education` / `unknown` | Keep | Keeps colleges and unknowns out of insights 6 and 10 |
+| `company_name` | text or blank | `Northwind Systems` | Keep | Beside the ID (P46) |
+| `sector` | text or blank | `IT Services` | Keep | Insight 6 |
+| `employer_type` | text | `Company` / `Education` / `Unknown` | Keep | Keeps colleges and unknowns out of insights 6 and 10 |
 | `role` | text | `Software Engineer` | Keep | Insight 7 |
-| `role_family` | text | `Software Engineering` | Keep | Insight 7; the upload has no other place to hold it |
-| `seniority_level` | text or blank | `Senior` | Keep | Insight 7 |
-| `is_founder` | yes/no | `no` | Keep | Insight 8 |
-| `alumni_id` (bare UUID) | text | | Drop | Already inside `alumni_record_id` |
-| `company`, `sector` | text | | Drop | Worked out from `company_id` |
+| `role_family` | text | `Software Engineering`, `Founder` | Keep | Insights 7, 8 (`Founder` = entrepreneurs) |
+| `seniority_level` | text | `Entry` / `Mid` / `Senior` / `Leadership` / `Unknown` | Keep | Insight 7. Plain titles are asked once and saved |
+| `is_founder` | | | Drop | Replaced by role family `Founder` (P46) |
 | `in_placement_window`, `at_same_year_recruiter` | yes/no | | Drop | Worked out from year and company; counted in `batch_summary` |
 | `program_raw`, `batch_raw`, `company_raw`, `designation_raw` | text | | Move to `audit` | Raw values |
 | `source_file`, `source_row` | | | Move to `audit` | Trace |
-| `row_status`, `status_reasons`, `sector_status`, `role_status` | text | | Move to `change_log` | Every uploaded row is settled |
 
 Result: **13 columns**.
 
-## `company_summary` - one row per company, per institute
+## `company_summary` - one row per company
 
 | Column | Type | Example | Decision | Why |
 |---|---|---|---|---|
 | `company_id` | text | `C-4F9A1C07` | Keep | Join key for both row sheets |
-| `institute_id` | text | `INS0001` | Keep | Counts are per institute |
-| `company` | text | `Northwind Systems` | Keep | The one place the name lives |
+| `company_name` | text | `Northwind Systems` | Keep | Name |
 | `sector` | text or blank | `IT Services` | Keep | Insights 5, 6 |
-| `students_placed_total` | whole number | `42` | Keep | Insight 2 |
+| `students_placed_total` | whole number | `42` | Keep | Insight 2. A row with two companies counts for both |
 | `first_seen_year` | whole number or blank | `2020` | Keep | Insight 12 |
 | `last_seen_year` | whole number or blank | `2023` | Keep | Insight 2 |
 | `years_active` | whole number | `3` | Keep | Insight 2 |
-| `alumni_count` | whole number | `9` | Keep | Insights 6, 10, 11. Excludes founders, colleges, unknown |
-| `recruiter_status` | text | `repeat` | Keep | Insights 2, 12 read it; needs the window rule |
-| `is_untapped` | yes/no | `no` | Keep | Insight 10 reads it |
-| `has_alumni_today` | yes/no | `yes` | Keep | Insight 11 reads it |
+| `alumni_count` | whole number | `9` | Keep | Insights 6, 10, 11. Only employer type `Company`; founders excluded |
+| `recruiter_status` | text | `Repeat` | Keep | Insights 2, 12 read it; needs the window rule |
+| `is_untapped` | Yes/No | `No` | Keep | Insight 10 reads it |
+| `has_alumni_today` | Yes/No | `Yes` | Keep | Insight 11 reads it |
 | `placement_years` | text | `2020, 2021, 2023` | Drop | Worked out from `placements_clean` |
-| `pay_min`, `pay_median`, `pay_max` | number | | Drop | None of the 13 reads pay per company; worked out from `placements_clean` |
+| `pay_min`, `pay_median`, `pay_max` | number | | Drop | None of the 13 reads pay per company |
 | `data_year_from`, `data_year_to` | whole number | | Move to `run_summary` | Same on every row |
-| `sector_status` | text | | Move to `change_log` | Settled before upload |
 | Match notes, alias list | text | | Move to `review_queue` and `change_log` | Ops detail |
 
-Result: **12 columns**.
+Result: **11 columns**.
 
-`recruiter_status` values, with a 2-year window, checked in this order: `never` (no campus
-placement), `new` (first seen in the latest 2 years, unless the data starts there),
-`stopped` (2 or more years, none in the latest 2), `one_time` (one year only, before the
-window), `repeat` (2 or more years, including the latest 2).
+`recruiter_status` values, with a 2-year window, checked in this order: `Never` (no campus
+placement), `New` (first seen in the latest 2 years, unless the data starts there),
+`Stopped` (2 or more years, none in the latest 2), `One Time` (one year only, before the
+window), `Repeat` (2 or more years, including the latest 2).
 
 ## `batch_summary` - one row per graduating year
 
 | Column | Type | Example | Decision | Why |
 |---|---|---|---|---|
-| `institute_id` | text | `INS0001` | Keep | Which institute |
 | `graduating_year` | whole number | `2021` | Keep | Insights 1, 13 |
 | `students_placed` | whole number | `310` | Keep | Insight 1 |
+| `students_with_two_offers` | whole number | `4` | Keep | Rows with a second company kept (P46) |
 | `recruiters` | whole number | `74` | Keep | Insight 1 |
 | `pay_median` | number or blank | `6.5` | Keep | Insights 1, 4. Over records that have pay; blank when none has |
 | `band_lt4`, `band_4_6`, `band_6_10`, `band_10_20`, `band_20_plus` | whole number | `40, 110, 95, 55, 10` | Keep | Insight 4. One column per band in `master/salary_bands.csv`. A record with no pay is in no band |
 | `alumni_records` | whole number | `22` | Keep | Insight 13 sample size |
 | `alumni_at_same_year_recruiters` | whole number | `6` | Keep | Insight 13 |
 | `stayed_share` | number or blank | blank | Keep | Insight 13. Blank under 30 records |
-| `stayed_note` | text | `too few to read` | Keep | `estimate`, `too few to read`, or `no alumni yet` |
+| `stayed_note` | text | `Too Few To Read` | Keep | `Estimate`, `Too Few To Read`, or `No Alumni Yet` |
 | `pay_max` | number | | Drop | You asked for bands and median, not the highest package |
 
 Result: **14 columns**.
@@ -197,7 +197,7 @@ Unknown headings are no longer held; they are layout questions in `review_queue`
 |---|---|---|
 | `run_id` | | Which run |
 | `table` | `placements` | Which file |
-| `record_id` | `INS0001-2021-7F3A9C2E-01` | Which record |
+| `record_id` | `P-2021-a3f9c2` or a uuid | Which record |
 | `column` | `company` | What changed |
 | `before` | `northwind systems ` | Raw value |
 | `after` | `Northwind Systems` | Clean value |
@@ -216,7 +216,7 @@ One row per record that reached the upload workbook. Shows before and after for 
 |---|---|---|
 | `run_id` | | Which run |
 | `table` | `placements` | Which file |
-| `record_id` | `INS0001-2021-7F3A9C2E-01` | Joins to the upload row |
+| `record_id` | `P-2021-a3f9c2` or a uuid | Joins to the upload row |
 | `source_file`, `source_sheet`, `source_row` | `2020-21`, `14` | Trace to the raw cell |
 | `raw_year` | `2022-23` | Raw, when the year came from a column (blank when it came from the sheet or file name) |
 | `raw_program` | `B.Tech.` | Raw |
@@ -234,37 +234,38 @@ One row per record that reached the upload workbook. Shows before and after for 
 
 `placements_clean`
 
-| placement_id | institute_id | graduating_year | degree | branch | company_id | pay_lpa |
-|---|---|---|---|---|---|---|
-| INS0001-2021-7F3A9C2E-01 | INS0001 | 2021 | B.Tech | Computer Engineering | C-4F9A1C07 | 7.5 |
-| INS0001-2021-7F3A9C2E-02 | INS0001 | 2021 | B.Tech | Computer Engineering | C-4F9A1C07 | 7.5 |
-| INS0001-2022-0D51B8A4-01 | INS0001 | 2022 | B.Tech | Mechanical Engineering | C-A07713EE | 4.2 |
+| placement_id | graduating_year | degree | branch | offer_type | company_id | company_name | sector | company_id_2 | company_name_2 | offer_type_2 | pay_lpa | note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| P-2021-a3f9c2 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | |
+| P-2021-a3f9c2-02 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | |
+| P-2022-0d51b8 | 2022 | B.Tech | Mechanical Engineering | PPO | C-A07713EE | Globex Engineering | Unknown | C-4F9A1C07 | Northwind Systems | Placement | 4.2 | Pay company not clear |
 
-Rows 1 and 2 are identical in the raw file: two hires, occurrence 01 and 02.
+Rows 1 and 2 are identical in the raw file: two hires, the first bare, the second `-02`.
+Row 3 is one student whose cell named two companies; the person kept both.
 
 `alumni_clean`
 
-| alumni_record_id | program_group | degree | degree_level | branch | graduating_year | company_id | employer_type | role | role_family | seniority_level | is_founder |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| INS0001-9c1e... | Engineering | (blank) | unknown | Computer Engineering | 2021 | C-4F9A1C07 | company | Senior Software Engineer | Software Engineering | Senior | no |
-| INS0001-41ab... | Management | MBA | master | (blank) | 2012 | (blank) | unknown | Founder | (blank) | (blank) | yes |
-| INS0001-77d0... | Engineering | (blank) | unknown | Civil Engineering | (blank) | C-A07713EE | company | Product Owner | Product | (blank) | no |
+| uuid | program_group | degree | degree_level | branch | graduating_year | company_id | company_name | sector | employer_type | role | role_family | seniority_level |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 9c1e... | Engineering | B.Tech | Bachelor | Computer Engineering | 2021 | C-4F9A1C07 | Northwind Systems | IT Services | Company | Senior Software Engineer | Software Engineering | Senior |
+| 41ab... | Management | MBA | Master | Unknown | 2012 | | | | Unknown | Founder | Founder | Leadership |
+| 77d0... | Engineering | B.Tech | Bachelor | Civil Engineering | 2019 | C-A07713EE | Globex Engineering | Unknown | Company | Product Owner | Product | Mid |
 
 `company_summary`
 
-| company_id | company | sector | students_placed_total | first_seen_year | last_seen_year | years_active | alumni_count | recruiter_status | is_untapped | has_alumni_today |
+| company_id | company_name | sector | students_placed_total | first_seen_year | last_seen_year | years_active | alumni_count | recruiter_status | is_untapped | has_alumni_today |
 |---|---|---|---|---|---|---|---|---|---|---|
-| C-4F9A1C07 | Northwind Systems | IT Services | 42 | 2020 | 2023 | 3 | 9 | repeat | no | yes |
-| C-A07713EE | Globex Engineering | (blank) | 5 | 2020 | 2020 | 1 | 0 | one_time | no | no |
-| C-55E2D910 | Initech Labs | Semiconductors | 0 | (blank) | (blank) | 0 | 6 | never | yes | no |
+| C-4F9A1C07 | Northwind Systems | IT Services | 42 | 2020 | 2023 | 3 | 9 | Repeat | No | Yes |
+| C-A07713EE | Globex Engineering | Unknown | 5 | 2020 | 2020 | 1 | 0 | One Time | No | No |
+| C-55E2D910 | Initech Labs | Semiconductors | 0 | | | 0 | 6 | Never | Yes | No |
 
 `batch_summary`
 
-| graduating_year | students_placed | recruiters | pay_median | band_lt4 | band_4_6 | band_6_10 | band_10_20 | band_20_plus | alumni_records | alumni_at_same_year_recruiters | stayed_share | stayed_note |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2021 | 310 | 74 | 6.5 | 40 | 110 | 95 | 55 | 10 | 84 | 19 | 0.23 | estimate |
-| 2023 | 355 | 81 | 7.0 | 35 | 120 | 120 | 65 | 15 | 22 | 6 | (blank) | too few to read |
-| 2024 | 290 | 66 | 7.0 | 30 | 95 | 100 | 55 | 10 | 0 | 0 | (blank) | no alumni yet |
+| graduating_year | students_placed | students_with_two_offers | recruiters | pay_median | band_lt4 | band_4_6 | band_6_10 | band_10_20 | band_20_plus | alumni_records | alumni_at_same_year_recruiters | stayed_share | stayed_note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2021 | 310 | 2 | 74 | 6.5 | 40 | 110 | 95 | 55 | 10 | 84 | 19 | 0.23 | Estimate |
+| 2023 | 355 | 0 | 81 | 7.0 | 35 | 120 | 120 | 65 | 15 | 22 | 6 | | Too Few To Read |
+| 2024 | 290 | 1 | 66 | 7.0 | 30 | 95 | 100 | 55 | 10 | 0 | 0 | | No Alumni Yet |
 
 ## Added for the first real-data test (P38)
 

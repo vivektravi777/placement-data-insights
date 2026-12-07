@@ -1,8 +1,9 @@
-scope,text,treatment
-tag,P,placement
-tag,PPO,placement
-tag,I+PPO,placement
-tag,P&I,placement
-tag,INTERNSHIP,out_of_scope
-tag,INTERN,out_of_scope
-tag,INTERNSHIPONLY,out_of_scope
+scope,text,treatment,offer_type,rule,company
+tag,P,placement,Placement,offer_tag,
+tag,PPO,placement,PPO,offer_tag,
+tag,I+PPO,placement,PPO,offer_tag,
+tag,P&I,placement,Placement,offer_tag,
+tag,INTERNSHIP,out_of_scope,,,
+tag,INTERN,out_of_scope,,,
+tag,INTERNSHIPONLY,out_of_scope,,,
+default,,placement,Placement,offer_type_default,

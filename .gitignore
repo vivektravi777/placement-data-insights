@@ -14,3 +14,6 @@ Thumbs.db
 
 # Demo workbooks rebuilt by the tests from made-up samples
 samples/demo_output/
+
+# skill-creator snapshots and eval runs
+skills/*-workspace/

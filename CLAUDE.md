@@ -34,13 +34,18 @@ companies where alumni work.
   come up in that institute's review sitting and are saved there.
 - One placement row = one placed student. Identical rows are kept, never removed.
 - One UUID = one alumnus.
-- The skill never decides on its own. The only exception is a clear founder title.
+- The skill never decides on its own: the AI researches and proposes, a person decides. The
+  AI may sign only sector, role and seniority, under its own name, saved unverified until a
+  person confirms. Founder titles are a fixed master rule (role family Founder).
 - The skill is the only tool: `skills/raw-data-cleanup/` holds its instructions, scripts and
-  master lists, and points at nothing outside itself. Outputs go to an `output` folder next
-  to the input files, never inside the skill.
-- `skills/raw-data-cleanup/master/` is the team's shared memory in git: the skill pulls before
-  a run and commits it after a sitting. The run on this assignment's files is a private run
-  (`--master "<input folder>/output/master"`), so nothing from them reaches the repo.
+  master lists, and points at nothing outside itself. Outputs go to
+  `output/<Institute Name>/` next to the input files (two workbooks; working files in
+  `work/<run_id>/`), never inside the skill.
+- `skills/raw-data-cleanup/master/` is the one master, in git, real names included (D68): the
+  skill pulls before a run and commits it after a sitting. A private trial copy is used only
+  when the person asks. The earlier private master of this assignment comes back only as
+  suggestions (`--suggest-from`).
+- Skill changes go through skill-creator (D78).
 - Change control: the skill never changes itself. A problem with the tool goes to the
   `suggestions` sheet; a change is made only after Vivek's yes to that one item, adds a line
   to the skill's `CHANGELOG.md`, and the tests are rerun and reported before he pushes.
@@ -49,7 +54,7 @@ companies where alumni work.
 - Every pay ends in LPA. 100000 or more is rupees per year (fixed rule, no question); a smaller
   number with no unit is asked.
 - A sheet of student counts: the ops person picks each time, leave out or expand into rows.
-- Full rulings: `docs/design.md` sections 14, 15, 17.
+- Full rulings: `docs/design.md` sections 14, 15, 17, 20; `docs/decisions.md` D68 to D80.
 - Proof with real values stays in `private/` (ignored). Anything in `docs/` is masked.
 - Ops deliverables are Markdown.
 
@@ -58,7 +63,8 @@ companies where alumni work.
 - Never modify the raw input files. Never commit a raw file, `private/` or any `output` folder.
 - Claude never runs the tool on real files on its own. Tests and demos use `samples/` only.
   A real run happens only when Vivek calls the skill and gives the file paths.
-- No real company, person, or institute values in committed files.
+- No real company, person, or institute values in committed files, except the skill's
+  `master/` lists (D68). Tests, samples and `docs/` stay masked.
 - Log every prompt verbatim in `docs/prompts.md`; key decisions in `docs/decisions.md`.
 - Vivek commits; do not commit unless he asks.
 
@@ -66,7 +72,9 @@ companies where alumni work.
 
 | Folder | Holds |
 |---|---|
-| `skills/raw-data-cleanup/` | The skill: `SKILL.md`, `CHANGELOG.md`, `references/`, `scripts/` (the tool), `master/` (18 lists) |
+| `skills/raw-data-cleanup/` | The skill: `SKILL.md`, `CHANGELOG.md`, `references/`, `scripts/` (the tool), `master/` (20 lists) |
+| `skills/raw-data-cleanup-workspace/` | Skill-creator snapshots, compares and eval runs per fix step (ignored) |
+| `.handoffs/` | One handoff file per task between threads |
 | `.claude/` | Pointer that makes `/raw-data-cleanup` available here; `settings.json` asks before edits to the skill |
 | `tests/` | Tests (run against the skill's scripts) and the sample builder |
 | `samples/` | Made-up input files; `samples/demo_output/` is ignored |

@@ -139,23 +139,80 @@ def tag_key(text):
     return re.sub(r"\s+", "", str(text)).upper()
 
 
+TWO_SEP = re.compile(r"[;|\n]|\s/\s")
+
+
+def offer_type_of(m, tag):
+    """The offer type of a cell's tags ("P" -> Placement, "I+PPO" -> PPO); no known tag -> the master default."""
+    keys = [tag_key(t) for t in str(tag).split(",") if t.strip()]
+    return next((m.offer_types[k] for k in keys if k in m.offer_types), m.offer_default)
+
+
 def read_company_cell(m, raw):
-    """Return dict: status (ok / missing / review / out_of_scope / two_companies), name, tag, reason."""
+    """Return dict: status (ok / missing / review / out_of_scope / two_companies), name, tag, offer_type, reason.
+
+    An ok cell carries its offer_type: from a person's answer for this cell, else from its tag, else the
+    master default (Placement). A two_companies cell also carries `parts`: each name read on its own."""
     text = tidy(raw)
     if not text or norm(text) in m.placeholders.get("blank_value", set()) or not norm(text):
         return {"status": "missing", "name": "", "tag": "", "reason": "Company is missing or a placeholder ('%s')" % text}
+    known = [g for g in BRACKET.finditer(text) if tag_key(g.group(1)) in m.tags]
+    if TWO_SEP.search(str(raw)) or len(known) >= 2:
+        if TWO_SEP.search(str(raw)):
+            pieces = TWO_SEP.split(str(raw))
+        else:                       # "Acme (P) Globex (PPO)": each known tag ends a name
+            pieces, last = [], 0
+            for g in known:
+                pieces.append(text[last:g.end()])
+                last = g.end()
+            pieces.append(text[last:])
+        pieces = [tidy(p) for p in pieces if norm(tidy(p))]
+        decided = m.tag_cells.get(text.lower())
+        if decided == "one_company":
+            # a person said the cell is one company and a place ("Acme | India"): the company part is read on
+            # its own, the place is logged, never a second company
+            name = m.tag_cell_company.get(text.lower()) or pieces[0]
+            cell = read_company_cell(m, name)
+            cell["place"] = ", ".join(p for p in pieces if p != name)
+            return cell
+        places = [p for p in pieces if norm(p) in m.places]
+        if decided != "two_companies" and len(pieces) == 2 and len(places) == 1:
+            company = [p for p in pieces if p not in places][0]
+            return {"status": "review", "ask": "one_company", "name": text, "tag": "", "company": company,
+                    "reason": "'%s' is a place in master/place_words.csv, so the cell may be one company: %s"
+                              % (places[0], company)}
+        parts = [read_company_cell(m, p) for p in pieces]
+        return {"status": "two_companies", "name": text, "tag": "", "parts": parts, "pieces": pieces,
+                "reason": "The cell looks like it holds %d companies: %s" % (
+                    len(parts), ", ".join("%s = %s" % ("abcdefghij"[i % 10], p) for i, p in enumerate(pieces)))}
+    cell = _read_one_company(m, text)
+    if cell["status"] == "ok":
+        cell["offer_type"] = cell.get("offer_type") or offer_type_of(m, cell["tag"])
+    return cell
+
+
+def _read_one_company(m, text):
     groups = list(BRACKET.finditer(text))
-    known = [g for g in groups if tag_key(g.group(1)) in m.tags]
-    if re.search(r"[;|\n]|\s/\s", str(raw)) or len(known) >= 2:
-        return {"status": "two_companies", "name": text, "tag": "", "reason": "The cell looks like it holds two companies"}
     decided = m.tag_cells.get(text.lower())
     if decided == "part_of_name":
         return {"status": "ok", "name": text, "tag": "", "reason": ""}
     if decided == "out_of_scope":
         return {"status": "out_of_scope", "name": text, "tag": "", "reason": "A person marked this cell as not a placement"}
+    if decided == "short_form":
+        # "Ridgeway & Lowe (RL)": the bracket is the company's short form, saved as another spelling of it
+        return {"status": "ok", "name": tidy(BRACKET.sub(" ", text)), "tag": "", "reason": "",
+                "alias": ", ".join(tidy(g.group(1)) for g in groups)}
+    if decided == "placement_with_note":
+        # a placement whose extra text ("Interning at ...", "(15000)") goes to the upload's note column.
+        # The name is the one the person gave, else the cell without its brackets
+        given = m.tag_cell_company.get(text.lower())
+        note = text if given else ", ".join(tidy(g.group(1)) for g in groups)
+        return {"status": "ok", "name": given or tidy(BRACKET.sub(" ", text)), "tag": "", "reason": "", "note": note,
+                "offer_type": m.tag_cell_types.get(text.lower(), "")}
     if decided == "placement":
         name = tidy(BRACKET.sub(" ", text))
-        return {"status": "ok", "name": name, "tag": ", ".join(tidy(g.group(1)) for g in groups), "reason": ""}
+        return {"status": "ok", "name": name, "tag": ", ".join(tidy(g.group(1)) for g in groups), "reason": "",
+                "offer_type": m.tag_cell_types.get(text.lower(), "")}
     if not groups:
         if re.search(r"\bintern(ship)?\b", text, re.I) and not re.search(r"\bppo\b", text, re.I):
             return {"status": "review", "name": text, "tag": "",
@@ -188,7 +245,7 @@ class CompanyResolver:
     def __init__(self, master):
         self.m = master
         self.ratio = master.setting("close_match_ratio", 0.88)
-        self.cores = {}
+        self.cores, self.words = {}, {}
         for r in master.t["companies"]:
             self._add_core(r["company"], r["company_id"])
         self.results = {}
@@ -197,6 +254,24 @@ class CompanyResolver:
         core = self.m.company_core(name)
         if core:
             self.cores.setdefault(core, cid)
+            self.words.setdefault(self._words(name), cid)
+
+    def _words(self, name):
+        """The name's words without legal suffixes and "and" / "&": the unit of the "contains" check."""
+        return tuple(w for w in norm(name).split() if w != "and" and w not in self.m.placeholders.get("legal_suffix", set()))
+
+    def _contains(self, name):
+        """A known company whose words sit inside this name as a run of whole words, or the other way round
+        ("Vantorix" and "Vantorix Technology Solutions"). The longest such name wins. Never merged: asked."""
+        mine = self._words(name)
+        best, best_len = None, 0
+        for other, ocid in self.words.items():
+            short, long_ = (other, mine) if len(other) < len(mine) else (mine, other)
+            if not short or short == long_ or len("".join(short)) < 3 or len(short) <= best_len:
+                continue
+            if any(long_[i:i + len(short)] == short for i in range(len(long_) - len(short) + 1)):
+                best, best_len = ocid, len(short)
+        return best
 
     def resolve(self, name):
         """Return ("id", company_id) or ("review", suggestion_id, reason, confidence)."""
@@ -222,7 +297,13 @@ class CompanyResolver:
                 if best and best_r >= self.ratio:
                     res = ("review", best, "Spelling is %d%% similar to a known company" % round(best_r * 100), "medium")
             if res is None:
-                cid = self.m.add_company(name, "company")
+                inside = self._contains(name)
+                if inside:
+                    res = ("review", inside, "One name contains the other ('%s' and '%s'): the same company, a "
+                           "unit or hiring track of it, or a different company" % (tidy(name), self.m.company[inside]["company"]),
+                           "low")
+            if res is None:
+                cid = self.m.add_company(name, "Company")
                 self._add_core(name, cid)
                 res = ("id", cid)
         self.results[key] = res
@@ -232,9 +313,15 @@ class CompanyResolver:
 # ------------------------------------------------------------------ degree and branch
 
 def read_program(m, institute_id, program_raw, branch_raw):
-    """Return dict: degree, level, group, branch, ask (None or ("degree"|"branch", text))."""
+    """Return dict: degree, level, group, branch, ask (None or ("degree"|"branch", text)),
+    gap (None or ("degree"|"branch", the known other value)) and filled (a saved gap answer used)."""
     p, b = norm(program_raw), norm(branch_raw)
-    out = {"degree": "", "level": "unknown", "group": "", "branch": "", "ask": None}
+    out = {"degree": "", "level": "Unknown", "group": "", "branch": "", "ask": None}
+    if not p and b and m.branch_lookup(b, institute_id) is None and any(
+            b == a or b.startswith(a + " ") for a in m.degree_alias):
+        # no program text, and the branch cell starts with a known degree ("B.Tech CSE", "B.Tech"):
+        # read it as program text. A known branch name is never split this way
+        p, b = b, ""
     branch_text = b
     if p:
         hit = None
@@ -244,7 +331,7 @@ def read_program(m, institute_id, program_raw, branch_raw):
                 break
         if hit:
             d = m.degree_alias[hit]
-            out.update(degree=d["degree"], level=d["degree_level"] or "unknown", group=d["program_group"])
+            out.update(degree=d["degree"], level=d["degree_level"] or "Unknown", group=d["program_group"])
             rest = re.sub(r"^(in|of)\s+", "", p[len(hit):].strip())
             if not b:
                 branch_text = rest
@@ -258,12 +345,52 @@ def read_program(m, institute_id, program_raw, branch_raw):
         if row is None:
             out["ask"] = ("branch", branch_text)
             return out
-        out["branch"] = row["branch"]
+        out["branch"] = row["branch"] or UNKNOWN       # a branch saved blank (left_blank) reads as Unknown
         if not out["group"]:
             out["group"] = row["program_group"]
+    if out["degree"] == UNKNOWN and not out["branch"]:
+        out["branch"] = UNKNOWN                         # the whole text was unknown: so is the branch in it
+    fill_gap(m, institute_id, out)
     if not out["group"]:
         out["group"] = "Other"
     return out
+
+
+UNKNOWN = "Unknown"
+
+
+def gap_key(field, known):
+    """Key of the saved answer for a required field the file does not give: the degree of a branch, the branch of a degree."""
+    return "missing_%s:%s" % (field, norm(known))
+
+
+def fill_gap(m, institute_id, out):
+    """A row with a branch and no degree (or a degree and no branch) takes the answer a person saved for that branch
+    (or degree). Sets out["gap"] to (field, known value) when there is no saved answer, and out["filled"] when there is."""
+    out["gap"], out["filled"] = None, None
+    if out["ask"] or (out["degree"] and out["branch"]):
+        return
+    field, known = ("degree", out["branch"]) if not out["degree"] else ("branch", out["degree"])
+    ans = m.answer(institute_id, gap_key(field, known))
+    if ans is None or ans == "remove":
+        out["gap"] = (field, known)
+        return
+    if field == "branch":
+        out["branch"] = ans
+    else:
+        d = degree_named(m, ans)
+        out.update(degree=d["degree"] if d else ans, level=(d["degree_level"] if d else "") or UNKNOWN,
+                   group=out["group"] or (d["program_group"] if d else ""))
+    out["filled"] = (field, known, ans)
+
+
+def degree_named(m, name):
+    """The master row of a degree by its name or alias ("B.Tech", "btech"), or None."""
+    key = norm(name)
+    for r in m.t["degrees"]:
+        if norm(r["degree"]) == key or r["alias"] == key:
+            return r
+    return None
 
 
 # ------------------------------------------------------------------ role, seniority, founder
@@ -304,22 +431,27 @@ def seniority(m, designation):
     return hits[0][1]
 
 
-def founder(m, designation):
-    """Return ("yes"|"no", None) or ("ask", "ai"|"person")."""
+def is_founder(m, designation):
+    """True when the title is a founder title (role family Founder): one part of the title is a listed
+    founder title ("Founder & CEO", "Owner / Director"). A yes/no answer saved by an older version is kept."""
     key = norm(designation)
     if not key:
-        return "no", None
+        return False
     f = m.founder
     if key in f.get("decided", {}):
-        return f["decided"][key]["is_founder"], None
+        return f["decided"][key]["is_founder"] == "yes"
     parts = [norm(p) for p in SPLIT_TITLE.split(tidy(designation).lower())]
-    if any(p in f.get("title", {}) for p in parts):
-        return "yes", None
+    return any(p in f.get("title", {}) for p in parts)
+
+
+def founder_like(m, designation):
+    """True when a title that is not a founder title still has a founder-like word ("Business Head",
+    "Founder's Office Associate") and is not a listed employee title ("Product Owner"). The role question
+    for it says so; the person's answer (family Founder or another) is saved once in roles."""
+    key = norm(designation)
+    if not key or is_founder(m, designation):
+        return False
     padded = " %s " % key
-    if any(" %s " % ex in padded for ex in f.get("exclusion", {})):
-        return "no", None
-    if key in f.get("ask_person", {}):
-        return "ask", "person"
-    if any(w in key.split() for w in f.get("watch_word", {})):
-        return "ask", "ai"
-    return "no", None
+    if any(" %s " % ex in padded for ex in m.founder.get("exclusion", {})):
+        return False
+    return any(w in key.split() for w in m.founder.get("watch_word", {}))

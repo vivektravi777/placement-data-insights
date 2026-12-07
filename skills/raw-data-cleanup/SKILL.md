@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 1.0.1 (history in `CHANGELOG.md`).
+Version 3.3.2 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -14,8 +14,8 @@ them, show the person what needs a decision, and record what they decide.
 
 | Path | Holds |
 |---|---|
-| `scripts/` | The tool. `pipeline.py` (pass 1, pass 2, show, suggest) and `decide.py` (records decisions) |
-| `master/` | 18 CSV lists: fixed rules, plus everything past sittings have taught the tool |
+| `scripts/` | The tool. `pipeline.py` (pass 1, pass 2, show, propose, suggest) and `decide.py` (records decisions) |
+| `master/` | 20 CSV lists: fixed rules, plus everything past sittings have taught the tool |
 | `references/answers.md` | The exact answer format for every kind of question and held row |
 | `requirements.txt` | `xlrd`, needed only for old `.xls` files |
 
@@ -24,12 +24,21 @@ example `python "<skill>/scripts/pipeline.py" ...`. Commands work from any folde
 
 ## Rules that never bend
 
-- **You never decide.** Every pending item is decided by the person. You may suggest, and
-  you say it is a suggestion and why. The data belongs to an institute and feeds real
-  reports; a quiet guess becomes a wrong number nobody can trace.
-- **One exception:** a `founder` item marked `AI may decide: yes`. If the title is clearly a
-  founder or clearly an employee, decide it with `--by ai --reason "..."`. If unclear, ask.
-- **Never guess a meaning** for a column, a short code, a pay unit, a bracket tag or `(I)`.
+- **You research and suggest; a person decides.** For every value question you work out your
+  best answer first (step 3, "research and propose") and show it as a suggestion, with how sure
+  you are and why. The person approves, corrects, says Unknown, or removes the rows. The data
+  belongs to an institute and feeds real reports; a quiet guess becomes a wrong number nobody
+  can trace, so the log must always show who really chose each value.
+- **The one thing you may sign:** when the person asks you to answer the remaining `sector`,
+  `role` or `seniority` items yourself, you sign those (and only those) under your own name,
+  with a reason. Never sign under the person's name. Your answer is used in the upload but
+  saved as not verified, and it comes back on the confirm list until a person approves it.
+  A value a person approves is verified and never asked again.
+- **Founder titles are not asked.** A title listed in `master/founder_titles.csv` (Founder,
+  Co-founder, Owner, Business Owner, Proprietor, Entrepreneur) gets role family Founder by
+  rule. A new title with a founder-like word comes up as a `role` item; the person answers it.
+- **Never settle a meaning yourself** for a column, a short code, a pay unit, a bracket tag or
+  `(I)`. You may suggest the usual meaning; the person's answer is what counts.
   The tool has one fixed pay rule: a number of 100000 or more is rupees per year and becomes
   LPA. It is logged in `change_log`. You add no rule to it.
 - **Never change the raw files.** Never copy their values into chat beyond what the person
@@ -45,9 +54,11 @@ example `python "<skill>/scripts/pipeline.py" ...`. Commands work from any folde
 During a run, never edit, by any means (edit tools, shell commands, scripts):
 
 - `SKILL.md`, `CHANGELOG.md`, `references/`, anything in `scripts/`
-- the fixed rule files in `master/`: `placeholders.csv`, `seniority_rules.csv`,
+- the fixed rule files in `master/`: `placeholders.csv`, `seniority_rules.csv` (except the
+  title rows `decide.py` saves),
   `salary_bands.csv`, `settings.csv`, `sectors.csv`, `role_families.csv`, `offer_tags.csv`,
-  `founder_titles.csv`
+  `founder_titles.csv`, `column_words.csv`, `place_words.csv` (except the places `decide.py`
+  saves)
 
 Why: the same skill will clean many institutes. A fix made in the middle of one run, to make
 one file pass, silently changes the result for every later institute, and nobody reviewed it.
@@ -55,7 +66,8 @@ one file pass, silently changes the result for every later institute, and nobody
 What is allowed: `decide.py` saving the person's review-sitting decisions. Those go to the
 learned lists (`companies`, `company_aliases`, `roles`, `branches`, `degrees`,
 `column_aliases`, `layouts`, `layout_answers`, `held_decisions`, `institutes`), and a decision
-may add one row to `sectors`, `role_families`, `offer_tags` or `founder_titles`. That is the
+may add one row to `sectors`, `role_families` or `offer_tags`, a title row to
+`seniority_rules`, or a place to `place_words`. That is the
 person deciding, through the script, never you editing a file.
 
 **When a run shows the tool itself is wrong** (a script crashes, a rule gives a wrong
@@ -67,23 +79,22 @@ python "<skill>/scripts/pipeline.py" suggest --run "<run folder>" --what "<what 
 
 It lands in the `suggestions` sheet of the ops workbook. Step 6 handles approval.
 
-## Step 0: lists and privacy
+## Step 0: the shared master
 
-`master/` is the team's shared memory. If the skill folder is inside a git repo, run
-`git pull` first so you have what other sittings have learned. If the pull fails or
-reports a conflict, stop and tell the person. If there is no git repo, skip this.
+`master/` is the team's one shared memory, kept in git: every sitting's answers (companies,
+sectors, roles, levels, branches, layouts) land there, so the next institute and the next run
+ask less. If the skill folder is inside a git repo, run `git pull` first so you have what
+other sittings have learned. If the pull fails or reports a conflict, stop and tell the
+person. If there is no git repo, skip this.
 
-Ask the person at intake: **may this run's company and institute names be saved into the
-shared lists?**
+Every run uses the skill's own `master/` (no `--master` flag). Company and institute names
+from the files are saved there and, once committed (step 7), stay in git history for good.
 
-- **Yes (shared run):** use the skill's own `master/`. No `--master` flag.
-- **No (private run: a trial, a test, confidential files):** copy `<skill>/master/` to
-  `<folder of the input files>/output/master/` once (keep it if it is already there) and add
-  `--master "<that folder>"` to `decide.py institute` and to the first `pipeline.py pass1`.
-  Later commands read it from the run. Nothing from the run reaches the skill folder.
-
-If the person does not know, treat the run as private. A private run can be repeated as a
-shared one; names saved to shared lists cannot be taken back out of git history.
+Only when the person asks for a private trial (for example a test on files that must not
+reach the team), copy `<skill>/master/` to `<folder of the input files>/output/master/` once
+(keep it if it is already there) and add `--master "<that folder>"` to `decide.py institute`
+and to the first `pipeline.py pass1`. Later commands read it from the run. Nothing from that
+run reaches the skill folder, and step 7 is skipped. Never choose a private run on your own.
 
 ## Step 1: intake
 
@@ -94,7 +105,8 @@ Ask the person, in one go:
 3. Which files are **placement** files and which are **alumni** files. Any number of each;
    xlsx, xls or csv. If they give a folder, list its files and confirm each one's kind.
    Never take files from that folder's `output` subfolder: those are earlier results.
-4. Shared or private run (step 0).
+4. Whether an earlier master holds answers for these files (for example a private trial's
+   `output/master/`). If yes, it is used with `--suggest-from` in step 2.
 
 If a file is `.xls`, make sure `xlrd` is installed (`pip install -r "<skill>/requirements.txt"`).
 
@@ -116,8 +128,14 @@ python "<skill>/scripts/decide.py" institute --name "<institute name>"
 python "<skill>/scripts/pipeline.py" pass1 --institute <ID> --placements "<file>" ["<file>" ...] --alumni "<file>" ["<file>" ...]
 ```
 
-It prints the run folder (`<folder of the first input file>/output/<run_id>/`), the ops log
-workbook, how many items are pending, and a table of rows per file and sheet. Keep the run
+With an earlier master to draw on (for example a private run's `output/master/`), add
+`--suggest-from "<that master folder>"`: its sector, role, seniority, degree and branch answers
+are shown as suggestions only, never copied in, so the person can confirm them in groups.
+Where a rule from the files and the earlier master disagree, the file's rule wins, then your
+proposal, then the earlier master.
+
+It prints the run folder (`<folder of the first input file>/output/<Institute Name>/work/<run_id>/`,
+the working files), the ops log workbook (in `output/<Institute Name>/`), how many items are pending, and a table of rows per file and sheet. Keep the run
 folder path; every later command uses `--run "<run folder>"`.
 
 - A whole file refused (PDF, password-protected, corrupt): tell the person the reason. They
@@ -138,9 +156,28 @@ questions: a sheet with an open layout question is not cleaned yet.
 |---|---|---|
 | 1. Layout | `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`, `year_overlap` | One at a time |
 | 2. Held rows | every `held:` line | One at a time |
-| 3. Identity | `offer_tag`, `company`, `degree`, `branch` | One at a time |
-| 4. Founder | `founder` | You decide the clear ones that allow it; ask the rest |
-| 5. Sector and role | `sector`, `role` | In groups of about 15: the person approves the group or names the exceptions |
+| 3. Identity | `offer_tag`, `one_company`, `company`, `degree`, `branch`, `missing_degree`, `missing_branch` | One at a time |
+| 4. Sector and role | `sector`, `role` | In groups of about 15: the person approves the group or names the exceptions |
+| 5. Seniority | `seniority` (titles no level word places) | In groups, like round 4 |
+| 6. AI answers to confirm | the `ROUND 6` list | In groups. They do not stop pass 2; a person approves or changes each |
+
+`show` prints rounds 3 to 5 under one heading, in that order.
+
+**Before round 3, research and propose.** For every `sector`, `role`, `seniority`, `degree`,
+`branch`, `missing_degree` and `missing_branch` item with no suggestion, work out your best
+answer: a company's sector from what it does, a title's role family, the level the job
+market gives a title with no level word (Entry, Mid, Senior, Leadership), and the usual
+meaning of a short branch code (`ECE` = Electronics and Communication Engineering). Write a
+CSV with the columns `queue_id, suggestion, confidence, reason` (confidence `high`, `medium`
+or `low`). A company you cannot place gets `low` and the reason says "could not verify", so
+the person looks at it first. Then:
+
+```
+python "<skill>/scripts/pipeline.py" propose --run "<run folder>" --file "<csv>"
+```
+
+The items stay pending with your suggestion (`suggested_by ai`). A suggestion the files
+already give is kept; the tool refuses to overwrite it. Keep the CSV out of the skill folder.
 
 For every item show: the raw value, the samples, how many rows it affects, the tool's
 suggestion and reason, and the allowed answers. Add your own reading where it helps, always
@@ -166,19 +203,35 @@ python "<skill>/scripts/decide.py" item --run "<run folder>" --id <Q-id> --decis
 python "<skill>/scripts/decide.py" held --run "<run folder>" --id <H-id> --decision <decision> [--value "<fields>"] --by "<person>"
 ```
 
-Several items with the same answer: `--id Q-1,Q-2,Q-3`. `--by` is the person's name, always;
-the tool refuses a decision signed by an AI (except the founder items above).
+Several items with the same answer: `--id Q-1,Q-2,Q-3` (with `approved`, each item takes its
+own suggestion: one command approves a group). `--by` is the person's name. Only when the
+person asks you to answer `sector`, `role` or `seniority` items yourself, sign `--by "Claude"`
+and add `--reason "<why>"`; the tool refuses an AI signature on anything else, and on the
+confirm list.
 
 | `--decision` | Means | Needs `--value` |
 |---|---|---|
 | `approved` | Take the tool's suggestion. Refused when the item has no suggestion | No |
 | `changed` | Use the person's answer | Yes |
+| `unknown` | The person does not know either. Saved as `Unknown`, never a blank. For `branch`, `degree`, `offer_tag`, `sector`, `role`, `seniority`, `missing_degree`, `missing_branch`. Never for a year | No |
+| `removed` | Keep every row with this value out of the upload. For `branch`, `degree`, `offer_tag`, `year_missing`, `missing_degree`, `missing_branch` only: a sector or role never removes a record. Held row: the same as `rejected` | No |
 | `rejected` | `company`: a different, new company. Held row: keep the row out | No |
-| `left_blank` | Leave the value empty. Only for `sector`, `role` and `branch` | No |
+
+Every value question has four ways out: approve the suggestion, give the right value, `unknown`,
+or `removed` where allowed. Offer all that apply, so the person is never stuck on a value they
+cannot know. A removal is saved for the institute: the next run removes the same rows again
+and lists them in `held_rows` as `removed_by_person` with the person's name. `left_blank`
+(older wording) is read as `unknown`.
+
+**A required field the file does not give** (`missing_degree`, `missing_branch`): rows with a
+branch and no degree, or a degree and no branch. One question per branch (or degree), for all
+its rows. When the same branch has exactly one degree elsewhere in these files, the tool
+suggests it and says where it saw it; show that evidence. The answer is saved for the
+institute, and later runs fill it from the master without asking.
 
 **Read `references/answers.md` before recording the first answer of a sitting.** It has the
 exact `--value` format for every item kind, what each held-row reason means and what the
-person can do about it, the founder items you may decide, and how to undo an answer.
+person can do about it, how founder titles are handled, and how to undo an answer.
 
 Never fill a missing pay yourself. Never remove a repeated row: identical rows are separate
 students (only the person's `merge` answer to a `year_overlap` item removes repeats, and
@@ -193,13 +246,17 @@ Only on their yes:
 python "<skill>/scripts/pipeline.py" pass2 --run "<run folder>"
 ```
 
-If it prints `Pass 2 stopped`, list what is pending and go back to step 3.
+If it prints `Pass 2 stopped`, list what is pending and go back to step 3. Pass 2 also
+stops if a record still has a blank required field (placements: graduating_year, degree,
+branch, offer_type, company_name; alumni: uuid, program_group, degree, degree_level, branch,
+graduating_year). That is a gap in the tool, not in the answers: log it as a suggestion and
+do not hand over an upload.
 
 ## Step 5: report
 
 Use this structure, so the person can check that nothing was lost:
 
-1. **Where the files are.** The run folder, and in it `upload_<run_id>.xlsx` (for the
+1. **Where the files are.** The institute folder `output/<Institute Name>/`, and in it `upload_<run_id>.xlsx` (for the
    platform; four sheets: `placements_clean`, `alumni_clean`, `company_summary`,
    `batch_summary`) and `ops_log_<run_id>.xlsx` (for ops).
 2. **Rows in and out, per file and sheet.** Copy the table pass 2 printed (it is also the
@@ -216,7 +273,10 @@ Use this structure, so the person can check that nothing was lost:
    received next to the same rows as cleaned. Quote two or three lines if the person wants
    to see it in chat.
 5. **What was learned.** New entries now in the master lists (they are not asked again).
-6. **Suggestions for the tool**, if any (step 6).
+6. **AI answers still to confirm.** The count from `run_summary` and the `ROUND 6` list: the
+   values you signed, used in the upload but not verified. Say who should check them.
+   Also read out any `run_summary` warning (for example one company given two sectors).
+7. **Suggestions for the tool**, if any (step 6).
 
 ## Step 6: suggestions, one at a time
 
@@ -245,7 +305,8 @@ One suggestion, one answer, one change. Never batch them.
 
 ## Step 7: share what was learned
 
-Skip this for a private run, or when the skill folder is not in a git repo.
+Skip this for a private trial, or when the skill folder is not in a git repo. Remind the
+person once: the names in these lists stay in git history after a push.
 
 ```
 git status --short "<skill>/master/"

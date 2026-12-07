@@ -3,8 +3,13 @@
   python scripts/pipeline.py pass1 --institute INS0001 --placements FILE [FILE ...] --alumni FILE [FILE ...]
   python scripts/pipeline.py pass1 --run <run folder>       (run pass 1 again after decisions)
   python scripts/pipeline.py pass2 --run <run folder>
+  python scripts/pipeline.py pass1 ... --suggest-from <earlier master folder>   (its answers shown as suggestions)
+  python scripts/pipeline.py propose --run <run folder> --file proposals.csv   (the AI's suggestions; nothing decided)
 
-The run folder is made in an `output` folder next to the input files, never inside the skill.
+Folders, in an `output` folder next to the input files, never inside the skill:
+  output/<Institute Name>/ops_log_<run_id>.xlsx      the two files the ops person uses
+  output/<Institute Name>/upload_<run_id>.xlsx
+  output/<Institute Name>/work/<run_id>/             the run folder: working files (state, decisions, pending)
 
 Pass 1 writes the ops log workbook only. Pass 2 writes the upload workbook, and only when
 nothing is pending. Both passes work everything out fresh from the raw files and master/.
@@ -15,22 +20,27 @@ import datetime
 import io
 import json
 import os
+import re
 import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import clean                                            # noqa: E402
+import master                                           # noqa: E402
 from layout import Run, process_file, current_layouts                    # noqa: E402
 from master import Master, norm, tidy, short_hash       # noqa: E402
 from xlsx_io import write_xlsx                          # noqa: E402
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the skill folder: scripts/ and master/
 
-PLACEMENT_COLS = ["placement_id", "institute_id", "graduating_year", "degree", "branch", "company_id", "pay_lpa"]
-ALUMNI_COLS = ["alumni_record_id", "institute_id", "program_group", "degree", "degree_level", "branch",
-               "graduating_year", "company_id", "employer_type", "role", "role_family", "seniority_level", "is_founder"]
-COMPANY_COLS = ["company_id", "institute_id", "company", "sector", "students_placed_total", "first_seen_year",
+# the upload has no institute_id column: one upload is one institute. company_name and sector sit beside
+# company_id so a sheet reads on its own. offer_type_2 and the *_2 company columns are for a student with two offers
+PLACEMENT_COLS = ["placement_id", "graduating_year", "degree", "branch", "offer_type", "company_id", "company_name",
+                  "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa", "note"]
+ALUMNI_COLS = ["uuid", "program_group", "degree", "degree_level", "branch", "graduating_year", "company_id",
+               "company_name", "sector", "employer_type", "role", "role_family", "seniority_level"]
+COMPANY_COLS = ["company_id", "company_name", "sector", "students_placed_total", "first_seen_year",
                 "last_seen_year", "years_active", "alumni_count", "recruiter_status", "is_untapped", "has_alumni_today"]
 HELD_COLS = ["held_id", "table", "source_file", "source_sheet", "source_row", "raw_values", "hold_reason",
              "to_release", "suggestion", "decision", "decided_by", "decided_on"]
@@ -54,12 +64,21 @@ TO_RELEASE = {
     "company_missing": "Give the company (changed: company=...), or reject the row",
     "pay_unreadable": "Give the pay in LPA (changed: pay=6.5), or reject the row. 100000 or more is read as rupees per year: pay=800000 is 8 LPA",
     "year_unreadable": "Give the graduating year (changed: year=...), or reject the row",
-    "two_companies_in_cell": "Split into rows (changed: company=A || company=B), choose one (changed: company=A), or reject",
+    "two_companies_in_cell": ("Keep the first company (changed: keep=a), the second (keep=b), or both on this one row "
+                              "(keep=both), or remove the row (removed). One row is one student: it is never split. "
+                              "Add ;pay=6.5 when the pay cell has a pay for each company. Add ;place=yes to keep=a or keep=b "
+                              "when the other name is a place (saved to master/place_words.csv)"),
     "out_of_scope": "Approve to keep it out, or change it into a placement (changed: company=...)",
     "not_data_unclear": "Approve if this is a real data row, reject if it is a footer or note",
     "duplicate_id_conflict": "Reject the wrong copy, or give a copy that is another person its own ID (changed: record_id=...); the copy that still has the ID is released once it is the only one",
     "record_id_missing": "Give an ID (changed: record_id=...), or reject the row",
+    "batch_unreadable": "Give the graduating year (changed: batch=2021), or remove the row (removed). Several rows: --id H-1,H-2",
+    "removed_by_person": "A person removed every row with this value. To bring the rows back, undo that answer (decide.py undo)",
 }
+
+# a pass 2 upload never has a blank in these columns (ruling P46, fix plan step 7): Unknown is a value, blank is not
+REQUIRED = {"placements": ["graduating_year", "degree", "branch", "offer_type", "company_name"],
+            "alumni": ["uuid", "program_group", "degree", "degree_level", "branch", "graduating_year"]}
 
 
 def s(v):
@@ -75,6 +94,12 @@ def s(v):
 
 class Result:
     pass
+
+
+def sheet_rows(cols, records, lead=()):
+    """A sheet's rows from named records: one heading row, then each record's cells in column order.
+    `lead` fills columns that are the same on every row (run_id) and are not kept in the records."""
+    return [list(cols)] + [list(lead) + [r[c] for c in cols[len(lead):]] for r in records]
 
 
 # ====================================================================== compute
@@ -117,7 +142,17 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         return "H-" + short_hash(inst, table, *where, *raw, seen_raw[key], n=6)
 
     def log(table, rid, column, before, after, rule, reason, action="auto_fixed", by="tool"):
-        res.change.append([table, rid, column, s(before), s(after), rule, action, by, reason])
+        res.change.append({"table": table, "record_id": rid, "column": column, "before": s(before), "after": s(after),
+                           "rule": rule, "action": action, "decided_by": by, "reason": reason})
+
+    def remove_row(table, row, raw, why, ans):
+        """A row kept out because a person removed its value: listed in held_rows, counted as kept out by a decision."""
+        tally(table, row, "excluded")
+        res.held.append({"held_id": held_id(table, raw, row), "table": table, "source_file": row["file"],
+                         "source_sheet": row["sheet"], "source_row": row["row"], "raw_values": " | ".join(raw),
+                         "hold_reason": "removed_by_person", "to_release": TO_RELEASE["removed_by_person"],
+                         "suggestion": why, "decision": "removed", "decided_by": ans["decided_by"],
+                         "decided_on": ans["decided_on"]})
 
     def parse_overrides(text):
         rows = []
@@ -132,17 +167,33 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         return rows
 
     # ------------------------------------------------------------ placements, step A: read each row
+    def removed_by(field, key):
+        """The saved answer when a person removed every row with this value, else None."""
+        return m.removal(inst, field, key)
+
     def placement_step_a(row, released=False):
-        """Return ("held", reason, detail) or ("part", partial record)."""
+        """Return ("held", reason, detail), ("removed", detail, saved answer) or ("part", partial record)."""
+        if row.get("removed"):
+            return "removed", "A person removed the rows of this sheet (no graduating year)", row["removed"]
         if row.get("maybe_footer") and not released:
             return "held", "not_data_unclear", "The row starts with a footer word but is filled like a data row"
-        cell = clean.read_company_cell(m, row["company"])
-        if cell["status"] == "missing":
-            return "held", "company_missing", cell["reason"]
-        if cell["status"] == "two_companies":
-            return "held", "two_companies_in_cell", cell["reason"]
-        if cell["status"] == "out_of_scope":
-            return "held", "out_of_scope", cell["reason"]
+        cell, cell2 = clean.read_company_cell(m, row["company"]), None
+        two = cell["status"] == "two_companies"
+        if two:
+            # a person said which company the student has (ruling P45): the first, the second, or both on one row
+            keep = row.get("keep")
+            if keep not in ("a", "b", "both"):
+                return "held", "two_companies_in_cell", cell["reason"]
+            if len(cell["parts"]) != 2:
+                return "held", "two_companies_in_cell", ("The cell holds %d names, so keep=a/b/both cannot say which: "
+                                                         "type the company (changed: company=...)" % len(cell["parts"]))
+            a, b = cell["parts"]
+            cell, cell2 = {"a": (a, None), "b": (b, None), "both": (a, b)}[keep]
+        for c in (cell, cell2):
+            if c and c["status"] == "missing":
+                return "held", "company_missing", c["reason"]
+            if c and c["status"] == "out_of_scope":
+                return "held", "out_of_scope", ("%s ('%s')" % (c["reason"], c["name"]) if two else c["reason"])
         year = row["year"] if row.get("year_fixed") else clean.parse_year(row["year"], row.get("year_rule"))
         if not year:
             return "held", "year_unreadable", "Year cannot be read: '%s'" % s(row["year"])
@@ -158,15 +209,38 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                     # a typed pay must fit the LPA range like any other (ruling P40): the person is asked again
                     problem += (". The pay you typed must be in LPA. If %s LPA really is the pay, give it again "
                                 "with pay_confirmed=yes" % s(row["pay"]))
+                elif two:
+                    # two pays for two companies: a person says which pay the row keeps (ruling P45)
+                    problem += (". The company cell has two companies: if this is one pay for each, give the pay "
+                                "the row keeps with the same answer (changed: keep=%s;pay=...)" % row["keep"])
                 return "held", "pay_unreadable", problem
-        part = {"row": row, "year": int(year), "pay": pay, "pay_note": pay_note, "cell": cell, "wait": False}
-        if cell["status"] == "review":
-            run.item("offer_tag", [cell["name"].lower()], table="placements", source_file=row["file"], source_sheet=row["sheet"],
-                     raw_value=cell["name"], rows_affected=1, suggestion="", suggestion_reason=cell["reason"],
-                     options="placement (bracket is an offer tag) / part_of_name / out_of_scope",
-                     store={"kind": "tag_cell", "text": cell["name"].lower()})
-            part["wait"] = True
+        part = {"row": row, "year": int(year), "pay": pay, "pay_note": pay_note, "cell": cell, "cell2": cell2,
+                "keep": row.get("keep") if two else None, "wait": False}
+        for c in (cell, cell2):
+            gone = c and c["status"] == "review" and removed_by("offer_tag", c["name"].lower())
+            if gone:
+                return "removed", "A person removed every row with the company cell '%s'" % c["name"], gone
         prog = clean.read_program(m, inst, row["program"], row["branch"])
+        gone = prog["ask"] and removed_by(*prog["ask"])
+        if gone:
+            return "removed", "A person removed every row with the %s '%s'" % prog["ask"], gone
+        for c in (cell, cell2):
+            if c and c["status"] == "review" and c.get("ask") == "one_company":
+                run.item("one_company", [c["name"].lower()], table="placements", source_file=row["file"],
+                         source_sheet=row["sheet"], raw_value=c["name"], rows_affected=1, suggestion="one",
+                         suggestion_reason=c["reason"],
+                         options="one (the company is %s; the place is logged) / two (two companies: the row is held)" % c["company"],
+                         store={"kind": "one_company", "text": c["name"].lower(), "company": c["company"]})
+                part["wait"] = True
+            elif c and c["status"] == "review":
+                run.item("offer_tag", [c["name"].lower()], table="placements", source_file=row["file"],
+                         source_sheet=row["sheet"], raw_value=c["name"], rows_affected=1, suggestion="",
+                         suggestion_reason=c["reason"],
+                         options=("placement (bracket is an offer tag) / part_of_name / short_form (the bracket is the "
+                                  "company's short form, saved as its alias) / placement_with_note[:Company name] (a "
+                                  "placement; the extra text goes to the note) / out_of_scope"),
+                         store={"kind": "tag_cell", "text": c["name"].lower()})
+                part["wait"] = True
         part["prog"] = prog
         if prog["ask"]:
             ask_program(prog["ask"], "placements", row)
@@ -197,11 +271,16 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             a["raw"] = raw
             p_parts.append(a)
             continue
+        if kind == "removed":
+            remove_row("placements", row, raw, a, b)
+            continue
         hid = held_id("placements", raw, row)
         dec = m.held.get((inst, hid))
         entry = {"held_id": hid, "table": "placements", "source_file": row["file"], "source_sheet": row["sheet"],
                  "source_row": row["row"], "raw_values": " | ".join(raw), "hold_reason": a, "to_release": TO_RELEASE[a],
                  "suggestion": b, "decision": "", "decided_by": "", "decided_on": ""}
+        if a == "two_companies_in_cell":
+            entry["parts"] = clean.read_company_cell(m, row["company"]).get("pieces", [])
         res.held.append(entry)
         if not dec:
             tally("placements", row, "held")
@@ -215,9 +294,18 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         overrides = parse_overrides(dec["value"]) if dec["decision"] == "changed" else [{}]
         if dec["decision"] == "approved" and a != "not_data_unclear":
             overrides = []
+        if len(overrides) > 1:
+            # an answer saved before 3.0.0 split the row into several ("company=A || company=B"). One row is one
+            # student (ruling P45): the row stays held until a person answers again
+            tally("placements", row, "held")
+            entry.update(decision="", suggestion="An older answer split this row in two. One row is one student now: "
+                         "undo that answer and give keep=a, keep=b or keep=both")
+            continue
         released = []
         for ov in overrides:
             new = dict(row)
+            if "keep" in ov:
+                new["keep"] = ov["keep"].strip().lower()
             for k in ("year", "program", "branch", "company", "pay"):
                 if k in ov:
                     new[k] = ov[k]
@@ -233,7 +321,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             kind2, a2, b2 = (placement_step_a(new, released=True) + (None,))[:3]
             if kind2 != "part":
                 released = None
-                entry.update(decision="", suggestion="The decision did not release the row: %s" % b2)
+                entry.update(decision="", suggestion="The decision did not release the row: %s"
+                             % (a2 if kind2 == "removed" else b2))
                 break
             a2["released_by"] = dec["decided_by"]
             a2["held_id"] = hid
@@ -338,6 +427,10 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             else:
                 todo = [(row, raw, rid, "duplicate_id_conflict", "The same ID appears %d times with different values" % len(members))
                         for row, raw, rid in members]
+        # a graduating year is required (ruling P50): a batch that is blank or not a year ("#VALUE!") holds the row
+        todo = [(row, raw, rid, "batch_unreadable", "Batch '%s' is not a year" % s(row.get("batch")))
+                if not reason and not clean.parse_year(row.get("batch"), "graduating") else (row, raw, rid, reason, detail)
+                for row, raw, rid, reason, detail in todo]
         live = []
         for row, raw, rid, reason, detail in todo:
             if not reason:
@@ -364,6 +457,9 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                     low = new_id.lower()
                     if not new_id:
                         entry.update(decision="", suggestion="The decision did not give a record ID")
+                    elif not clean.parse_year(new.get("batch"), "graduating"):
+                        entry.update(decision="", suggestion="Batch '%s' is not a year: give it too (batch=2021)"
+                                     % s(new.get("batch")))
                     elif low in claimed or (low in groups and (low != key or reason == "duplicate_id_conflict")):
                         # one ID = one alumnus: an ID that another row already has is never given out twice
                         entry.update(decision="", suggestion="Record ID '%s' is already used by another row. "
@@ -392,9 +488,10 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
     # ------------------------------------------------------------ step B: company identity, in a fixed order
     spellings = {}      # exact-spelling key -> {spelling: times seen}
     for part in p_parts:
-        if part["cell"]["status"] == "ok":
-            d = spellings.setdefault(m.company_key(part["cell"]["name"]), {})
-            d[part["cell"]["name"]] = d.get(part["cell"]["name"], 0) + 1
+        for c in (part["cell"], part["cell2"]):
+            if c and c["status"] == "ok":
+                d = spellings.setdefault(m.company_key(c["name"]), {})
+                d[c["name"]] = d.get(c["name"], 0) + 1
     for part in a_parts:
         comp = tidy(part["row"].get("company") or "")
         part["company_name"] = "" if (not norm(comp) or norm(comp) in blank_values) else comp
@@ -408,6 +505,15 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         resolver.resolve(best)
     m.flush_companies()
 
+    def confirm(field, key_parts, table, row, raw, saved, by, store, n=1):
+        """An answer an AI saved and no person has confirmed: used in the upload, listed to confirm, never blocking
+        (ruling P52). A person approves it (verified) or changes it with decide.py, like any item."""
+        run.item(field, key_parts, table=table, source_file=row["file"] if row else "",
+                 source_sheet=row["sheet"] if row else "", raw_value=raw, rows_affected=n, blocks_rows="no",
+                 suggestion=saved, suggestion_reason="Saved by %s (AI), not verified. Approve to verify it, or change it" % by,
+                 suggested_by=by, confidence="", confirm="yes", ai_may_decide="no",
+                 options="approved / changed (another value) / unknown", store=store)
+
     def company_of(name, table, row):
         r = resolver.resolve(name)
         if r[0] == "id":
@@ -419,19 +525,80 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                  store={"kind": "company", "name": name, "suggest": r[1]})
         return None
 
+    # ------------------------------------------------------------ gaps: a required degree or branch the row does not give
+    # The suggestion comes from the files themselves: a branch that has one degree everywhere else (CSE is B.Tech in
+    # every other row) suggests that degree. A person confirms it once; the answer is saved for the institute and
+    # filled by the master on later runs (ruling P50). Two different values elsewhere: no suggestion
+    for part in a_parts:
+        part["prog"] = clean.read_program(m, inst, part["row"].get("program"), None)
+    seen_pair = {"degree": {}, "branch": {}}       # field -> known value -> {value: [rows, sheets]}
+    for part in p_parts + a_parts:
+        prog = part.get("prog") or {}
+        if prog.get("degree") and prog.get("branch") and clean.UNKNOWN not in (prog["degree"], prog["branch"]):
+            for field, known, val in (("degree", prog["branch"], prog["degree"]), ("branch", prog["degree"], prog["branch"])):
+                d = seen_pair[field].setdefault(norm(known), {}).setdefault(val, [0, []])
+                d[0] += 1
+                if part["row"]["sheet"] not in d[1]:
+                    d[1].append(part["row"]["sheet"])
+
+    def gap_wait(table, row, raw, prog):
+        """None when the row has its degree and branch. "removed" after remove_row, or "wait" after asking."""
+        field, known = prog["gap"]
+        gone = removed_by("missing_" + field, norm(known))
+        if gone:
+            remove_row(table, row, raw, "A person removed the rows with %s '%s' and no %s"
+                       % ("branch" if field == "degree" else "degree", known or "(none)", field), gone)
+            return "removed"
+        other = "branch" if field == "degree" else "degree"
+        found = seen_pair[field].get(norm(known), {}) if known else {}
+        sug, why = "", "The file gives no %s for these rows. Give it, unknown, or removed" % field
+        if len(found) == 1:
+            sug, (n, sheets) = next(iter(found.items()))
+            why = ("The same %s is %s in %d other row(s) of these files (%s). Approve to use it for these rows too"
+                   % (other, sug, n, ", ".join(sheets[:4])))
+        elif len(found) > 1:
+            why += ". Elsewhere the same %s has more than one %s (%s), so there is no suggestion" % (other, field, ", ".join(sorted(found)))
+        run.item("missing_" + field, [norm(known)], table=table, source_file=row["file"], source_sheet=row["sheet"],
+                 raw_value="%s '%s' with no %s" % (other.capitalize(), known or "(none)", field), rows_affected=1,
+                 suggestion=sug, suggestion_reason=why,
+                 options=("a degree from master/degrees.csv (for example B.Tech)" if field == "degree" else "a branch name")
+                 + " / unknown / removed",
+                 store={"kind": "answer", "key": clean.gap_key(field, known), "known": known,
+                        "question": "%s for %s '%s'" % (field, other, known)})
+        return "wait"
+
+    def log_gap_fill(table, rid, prog):
+        field, known, ans = prog["filled"]
+        log(table, rid, field, "", prog[field], "%s_for_%s" % (field, "branch" if field == "degree" else "degree"),
+            "The file gives no %s; a person said rows with %s '%s' are %s" % (field, "branch" if field == "degree" else "degree",
+                                                                             known or "(none)", ans), by="master")
+
+    def sector_of(cid):
+        """A sector a person left blank (older answers) reads as Unknown; one never asked stays empty."""
+        c = m.company[cid]
+        return c["sector"] or (clean.UNKNOWN if c["sector_decided"] == "yes" else None)
+
     # ------------------------------------------------------------ step C: finish placements
     used = {}          # company_id -> rows that use it
-    fp_seen = {}
+    not_company = {}   # company_id answered "not a company" -> alumni rows that named it (no employer in the upload)
+    pid_seen = {}
     kept, seen_in = {}, {}      # merge: copies of a record kept so far, and copies met in each source
     for part in p_parts:
         row, cell, prog = part["row"], part["cell"], part["prog"]
+        if prog.get("gap") and not part["wait"]:
+            if gap_wait("placements", row, part["raw"], prog) == "removed":
+                continue
+            part["wait"] = True
+        cell2 = part["cell2"]
         cid = company_of(cell["name"], "placements", row) if cell["status"] == "ok" else None
-        if cid is None or part["wait"]:
+        cid2 = company_of(cell2["name"], "placements", row) if cell2 and cell2["status"] == "ok" else None
+        if cid is None or (cell2 and cid2 is None) or part["wait"]:
             tally("placements", row, "waiting")
-            if cid:
-                used[cid] = used.get(cid, 0) + 1
+            for c in (cid, cid2):
+                if c:
+                    used[c] = used.get(c, 0) + 1
             continue
-        fp = short_hash(prog["degree"], prog["branch"], cid, part["pay"])
+        fp = short_hash(prog["degree"], prog["branch"], cid, part["pay"], *([cid2] if cid2 else []))
         k = (part["year"], fp)
         if part["year"] in merge_years:
             # a record is kept as many times as the source that has it most: in both files it counts once,
@@ -443,12 +610,32 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                                "from another source" % part["year"], *merge_years[part["year"]])
                 continue
             kept[k] = kept.get(k, 0) + 1
-        used[cid] = used.get(cid, 0) + 1
-        fp_seen[k] = fp_seen.get(k, 0) + 1
-        pid = "%s-%d-%s-%02d" % (inst, part["year"], fp, fp_seen[k])
-        res.placements.append([pid, inst, part["year"], prog["degree"], prog["branch"], cid, part["pay"]])
-        n0 = len(res.change)
+        for c in (cid, cid2):
+            if c:
+                used[c] = used.get(c, 0) + 1
+        # the ID comes from the row's raw cells, so a later answer that changes how a cell is read keeps the ID.
+        # The institute is hashed in but not shown. A second row with the same ID (identical cells, or a rare
+        # clash of the 6 letters) gets -02, -03: the first row's ID never changes when a repeat is added
+        pid = "P-%d-%s" % (part["year"], short_hash(inst, *part["raw"], n=6).lower())
+        pid_seen[pid] = pid_seen.get(pid, 0) + 1
+        if pid_seen[pid] > 1:
+            pid = "%s-%02d" % (pid, pid_seen[pid])
         canon = m.company[cid]["company"]
+        canon2 = m.company[cid2]["company"] if cid2 else None
+        # one pay for two companies: the file does not say which company pays it (ruling P45).
+        # Two pays: a person chose the one the row keeps
+        note = cell.get("note") or None
+        if cid2:
+            note = "; ".join(x for x in (note, "Two pays in the file for two companies: a person chose this pay"
+                                         if "pay" in part.get("given", ()) else
+                                         "Pay company not clear: one pay for two companies") if x)
+        res.placements.append({"placement_id": pid, "graduating_year": part["year"], "degree": prog["degree"],
+                               "branch": prog["branch"], "offer_type": cell["offer_type"],
+                               "company_id": cid, "company_name": canon, "sector": sector_of(cid),
+                               "company_id_2": cid2, "company_name_2": canon2,
+                               "offer_type_2": cell2["offer_type"] if cid2 else None,
+                               "pay_lpa": part["pay"], "note": note})
+        n0 = len(res.change)
         # orig is the row as received. For a held row released with values typed by a person, those values
         # are logged as the person's, against the raw value; they are never shown as the raw value
         orig, given = part.get("orig", row), part.get("given", ())
@@ -461,14 +648,41 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if "year" not in given and not row.get("year_fixed") and s(row["year"]) != str(part["year"]):
             log("placements", pid, "graduating_year", row["year"], part["year"], "academic_year_to_graduating_year",
                 "The later year is the graduating year")
-        if "program" not in given and prog["degree"] and tidy(row["program"] or "") != prog["degree"]:
+        from_branch = ("program" not in given and prog["degree"] and not prog.get("filled")
+                       and not norm(row["program"]) and norm(row["branch"]))
+        if from_branch:
+            # no program text: the degree was the start of the branch cell ("B.Tech Civil Engineering")
+            log("placements", pid, "degree, branch", row["branch"], ("%s | %s" % (prog["degree"], prog["branch"])).strip(" |"),
+                "degree_from_branch_text", "The branch cell starts with a degree known in the master", by="master")
+        elif ("program" not in given and prog["degree"] and not (prog.get("filled") or ("",))[0] == "degree"
+              and tidy(row["program"] or "") != prog["degree"]):
             log("placements", pid, "degree", row["program"], prog["degree"], "degree_from_master", "Spelling known in the master", by="master")
-        if ("branch" not in given and prog["branch"]
+        if prog.get("filled"):
+            log_gap_fill("placements", pid, prog)
+        if from_branch:
+            pass
+        elif ("branch" not in given and prog["branch"]
                 and tidy(row["branch"] if row["branch"] is not None else (row["program"] or "")) != prog["branch"]):
             log("placements", pid, "branch", row["branch"] if row["branch"] is not None else row["program"], prog["branch"],
                 "branch_from_master", "Spelling known in the master", by="master")
         if "company" in given:
             pass
+        elif part.get("keep"):
+            log("placements", pid, "company" + (", company_2" if cid2 else ""), row["company"],
+                canon + (" | " + canon2 if cid2 else ""), "two_companies_kept",
+                "The cell held two companies; a person kept %s on one row. Offer tags moved to audit.offer_note"
+                % {"a": "the first", "b": "the second", "both": "both"}[part["keep"]],
+                action="decided", by=part["released_by"])
+        elif cell.get("place"):
+            log("placements", pid, "company", row["company"], canon, "place_after_bar",
+                "'%s' is a place; a person said the cell is one company" % cell["place"], by="master")
+        elif cell.get("alias"):
+            m.add_company_alias(cell["alias"], cid)
+            log("placements", pid, "company", row["company"], canon, "short_form_alias",
+                "'%s' is the company's short form, saved as another spelling of it" % cell["alias"], by="master")
+        elif cell.get("note"):
+            log("placements", pid, "company, note", row["company"], "%s | %s" % (canon, cell["note"]), "text_to_note",
+                "A person said the cell is a placement with a note", by="master")
         elif cell["tag"]:
             log("placements", pid, "company", row["company"], canon, "offer_tag_moved", "Offer tag '%s' moved to audit.offer_note" % cell["tag"])
         elif canon != s(row["company"]):
@@ -485,76 +699,122 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             log("placements", pid, "(row)", "held " + part["held_id"], "released", "held_row_released",
                 "Released by a decision in the sitting", action="decided", by=part["released_by"])
         tally("placements", row, "fixed" if len(res.change) > n0 else "clean")
-        res.audit.append(["placements", pid, row["file"], row["sheet"], row["row"], s(orig["year"]) if not orig.get("year_fixed") else "",
-                          s(orig["program"]), s(orig["branch"]), s(orig["company"]), s(orig["pay"]), "", "", cell["tag"], row["other"]])
+        res.audit.append({"table": "placements", "record_id": pid, "source_file": row["file"], "source_sheet": row["sheet"],
+                          "source_row": row["row"], "raw_year": s(orig["year"]) if not orig.get("year_fixed") else "",
+                          "raw_program": s(orig["program"]), "raw_branch": s(orig["branch"]), "raw_company": s(orig["company"]),
+                          "raw_pay": s(orig["pay"]), "raw_batch": "", "raw_designation": "",
+                          "offer_note": " | ".join(t for t in (cell["tag"], cell2["tag"] if cid2 else "") if t),
+                          "other_columns": row["other"]})
+
+    m.flush_companies()         # short forms saved as aliases while finishing placements
 
     # ------------------------------------------------------------ step C: finish alumni
     for part in a_parts:
         row, rid = part["row"], part["rid"]
-        arid = "%s-%s" % (inst, rid)
+        arid = rid          # the upload's uuid: the record ID as the institute sent it, no prefix
         wait = False
-        prog = clean.read_program(m, inst, row.get("program"), None)
+        prog = part["prog"]
+        gone = prog["ask"] and removed_by(*prog["ask"])
+        if gone:
+            remove_row("alumni", row, part["raw"], "A person removed every row with the %s '%s'" % prog["ask"], gone)
+            continue
         if prog["ask"]:
             ask_program(prog["ask"], "alumni", row)
             wait = True
-        cid, etype = "", "unknown"
+        elif prog.get("gap"):
+            if gap_wait("alumni", row, part["raw"], prog) == "removed":
+                continue
+            wait = True
+        cid, etype = "", "Unknown"
         if part["company_name"]:
             cid = company_of(part["company_name"], "alumni", row)
             if cid is None:
                 wait = True
-            elif m.company[cid]["employer_type"] == "unknown":
+            elif m.company[cid]["employer_type"] == "Unknown":
+                not_company[cid] = not_company.get(cid, 0) + 1     # kept so an AI's "not a company" is confirmed
                 cid = ""            # a person said this is not a company ("Self", "Freelance"): no employer
             else:
                 used[cid] = used.get(cid, 0) + 1
-                etype = m.company[cid]["employer_type"] or "company"
+                etype = m.company[cid]["employer_type"] or "Company"
         role, family, ask_role = clean.read_role(m, row.get("designation"))
+        role_key = norm(row.get("designation")) if role else ""
+        if clean.is_founder(m, row.get("designation")):
+            # a founder title is self-employment, whatever else the title says: role family Founder, never asked
+            family, ask_role = "Founder", None
         if ask_role:
+            why = "Job title is not in the master yet"
+            if clean.founder_like(m, row.get("designation")):
+                why += (". It has a founder-like word: answer Role|Founder if the person runs their own business, "
+                        "or another family if they are an employee")
             run.item("role", [ask_role], table="alumni", source_file=row["file"], source_sheet=row["sheet"],
                      raw_value=tidy(row.get("designation")), rows_affected=1, blocks_rows="no", suggestion="",
-                     suggestion_reason="Job title is not in the master yet", suggested_by="ai",
-                     options="Role|Role family  or  left_blank", store={"kind": "role", "alias": ask_role, "title": role})
-        fnd, who = clean.founder(m, row.get("designation"))
-        if fnd == "ask":
-            run.item("founder", [norm(row.get("designation"))], table="alumni", source_file=row["file"], source_sheet=row["sheet"],
+                     suggestion_reason=why, suggested_by="ai", ai_may_decide="yes",
+                     options="Role|Role family  or  unknown", store={"kind": "role", "alias": ask_role, "title": role})
+        elif role_key and m.role_alias.get(role_key) and master.ai_unverified(m.role_alias[role_key]):
+            r = m.role_alias[role_key]
+            confirm("role", [role_key], "alumni", row, tidy(row.get("designation")), "%s|%s" % (r["role"], r["role_family"]),
+                    r["decided_by"], {"kind": "role", "alias": role_key, "title": r["role"]})
+        level = clean.seniority(m, row.get("designation"))
+        if role_key and not level and family != "Founder":
+            # a title no keyword rule places (fix plan step 10, ruling P52): asked once, saved as a title row.
+            # A founder title is never asked (step 5); its level comes only from a level word ("Founder & CEO")
+            run.item("seniority", [role_key], table="alumni", source_file=row["file"], source_sheet=row["sheet"],
                      raw_value=tidy(row.get("designation")), rows_affected=1, blocks_rows="no", suggestion="",
-                     suggestion_reason=("'Business' alone always goes to a person" if who == "person"
-                                        else "The title has a founder-like word but is not a listed founder title"),
-                     suggested_by="ai", ai_may_decide="yes" if who == "ai" else "no", options="yes / no",
-                     store={"kind": "founder", "title": norm(row.get("designation"))})
-            fnd = ""
+                     suggestion_reason="No level word in this title. Give the level the job market uses for it",
+                     ai_may_decide="yes", options="Entry / Mid / Senior / Leadership / unknown",
+                     store={"kind": "seniority", "alias": role_key})
+        elif role_key and master.ai_unverified(m.seniority_title.get(role_key)):
+            r = m.seniority_title[role_key]
+            confirm("seniority", [role_key], "alumni", row, tidy(row.get("designation")), r["level"], r["decided_by"],
+                    {"kind": "seniority", "alias": role_key})
         if wait:
             tally("alumni", row, "waiting")
             continue
         year = clean.parse_year(row.get("batch"), "graduating")
         n0 = len(res.change)
         orig, given = row.get("_orig", row), row.get("_given", ())
-        final = {"record_id": ("alumni_record_id", rid), "program": ("degree, branch", ("%s | %s" % (prog["degree"], prog["branch"])).strip(" |")),
+        final = {"record_id": ("uuid", rid), "program": ("degree, branch", ("%s | %s" % (prog["degree"], prog["branch"])).strip(" |")),
                  "batch": ("graduating_year", year or ""), "company": ("company", m.company[cid]["company"] if cid else ""),
                  "designation": ("role", role)}
         for f in ("record_id", "program", "batch", "company", "designation"):
             if f in given:
                 log("alumni", arid, final[f][0], orig.get(f), final[f][1], "value_given_in_sitting",
                     "A person typed '%s' in a held-row decision" % s(row.get(f)), action="decided", by=part["released_by"])
-        if "batch" not in given and year is None and s(row.get("batch")).strip():
-            log("alumni", arid, "graduating_year", row.get("batch"), "", "batch_unreadable_left_blank", "Batch is not a year; left blank")
+        if prog.get("filled"):
+            log_gap_fill("alumni", arid, prog)
         # a plain split ("B.Tech Civil Engineering" -> B.Tech | Civil Engineering) is not a fix; a changed spelling is
+        # a value filled from a saved gap answer has its own change_log line: only what the file gave is compared here
+        gap_field = (prog.get("filled") or ("",))[0]
+        from_file = "%s %s" % ("" if gap_field == "degree" else prog["degree"], "" if gap_field == "branch" else prog["branch"])
         if ("program" not in given and (prog["degree"] or prog["branch"])
-                and norm(row.get("program")) != norm("%s %s" % (prog["degree"], prog["branch"]))):
+                and norm(row.get("program")) != norm(from_file)):
             log("alumni", arid, "degree, branch", row.get("program"), ("%s | %s" % (prog["degree"], prog["branch"])).strip(" |"),
                 "program_from_master", "Program split into degree and branch from the master", by="master")
         if "company" not in given and cid and m.company[cid]["company"] != s(row.get("company")):
             rule = "trimmed" if tidy(row.get("company")) == m.company[cid]["company"] else "alias_from_master"
             log("alumni", arid, "company", row.get("company"), m.company[cid]["company"], rule,
                 "Extra spaces removed" if rule == "trimmed" else "Spelling known in the master", by="tool" if rule == "trimmed" else "master")
+        raw_comp = tidy(row.get("company") or "")
+        if "company" not in given and not cid and norm(raw_comp) and norm(raw_comp) in blank_values:
+            # "Others", "NA": a placeholder, not an employer. The row has no company, and says so here
+            log("alumni", arid, "company", raw_comp, "", "company_placeholder",
+                "'%s' is a placeholder in master/placeholders.csv, not a company: no employer" % raw_comp, by="master")
         if "designation" not in given and role and role != s(row.get("designation")):
             log("alumni", arid, "role", row.get("designation"), role, "role_from_master", "Job title known in the master", by="master")
         if part.get("released_by"):
             log("alumni", arid, "(row)", "held", "released", "held_row_released", "Released in the sitting", action="decided", by=part["released_by"])
         tally("alumni", row, "fixed" if len(res.change) > n0 else "clean")
-        res.alumni.append([arid, inst, prog["group"], prog["degree"], prog["level"], prog["branch"], year if year else None,
-                           cid or None, etype, role, family, clean.seniority(m, row.get("designation")), fnd])
-        res.audit.append(["alumni", arid, row["file"], row["sheet"], row["row"], "", s(orig.get("program")), "",
-                          s(orig.get("company")), "", s(orig.get("batch")), s(orig.get("designation")), "", row["other"]])
+        res.alumni.append({"uuid": arid, "program_group": prog["group"],
+                           "degree": prog["degree"], "degree_level": prog["level"], "branch": prog["branch"],
+                           "graduating_year": year if year else None, "company_id": cid or None,
+                           "company_name": m.company[cid]["company"] if cid else None,
+                           "sector": sector_of(cid) if cid else None, "employer_type": etype,
+                           "role": role, "role_family": family,
+                           "seniority_level": level})
+        res.audit.append({"table": "alumni", "record_id": arid, "source_file": row["file"], "source_sheet": row["sheet"],
+                          "source_row": row["row"], "raw_year": "", "raw_program": s(orig.get("program")), "raw_branch": "",
+                          "raw_company": s(orig.get("company")), "raw_pay": "", "raw_batch": s(orig.get("batch")),
+                          "raw_designation": s(orig.get("designation")), "offer_note": "", "other_columns": row["other"]})
 
     # ------------------------------------------------------------ sector of each company in this run
     for cid in sorted(used):
@@ -562,8 +822,22 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if c["sector_decided"] != "yes":
             run.item("sector", [cid], table="both", raw_value=c["company"], rows_affected=used[cid], blocks_rows="no",
                      suggestion="", suggestion_reason="Sector is not in either file; a person approves it once per company",
-                     suggested_by="ai", options="a sector from master/sectors.csv / left_blank / not_a_company",
+                     suggested_by="ai", ai_may_decide="yes",
+                     options="a sector from master/sectors.csv / unknown / not_a_company",
                      store={"kind": "sector", "company_id": cid})
+        elif master.ai_unverified(c):
+            saved = "not a company" if c["employer_type"] == "Unknown" and not c["sector"] else c["sector"]
+            confirm("sector", [cid], "both", None, c["company"], saved, c["decided_by"],
+                    {"kind": "sector", "company_id": cid}, n=used[cid])
+    for cid in sorted(set(not_company) - set(used)):
+        c = m.company[cid]
+        if master.ai_unverified(c):
+            confirm("sector", [cid], "both", None, c["company"], "not a company", c["decided_by"],
+                    {"kind": "sector", "company_id": cid}, n=not_company[cid])
+    for cid, found in sorted(m.sector_conflicts.items()):
+        run.note("Master", "Company with two sectors", m.company[cid]["company"],
+                 "master/companies.csv has %s for %s. The last row is used; keep one row and delete the other"
+                 % (" and ".join("'%s'" % (x or "not a company") for x in found), cid))
     res.used = used
 
     # ------------------------------------------------------------ expected fields
@@ -572,77 +846,125 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
     elif p_rows and all(r.get("branch") is None and not clean.read_program(m, inst, r.get("program"), None)["branch"] for r in p_rows[:50]):
         run.note("Placements", "Expected field missing", "branch", "No branch found in the first rows")
 
-    res.pending_items = list(run.items)
+    # an AI's saved answer waiting for a person is listed, never blocking pass 2 (ruling P52)
+    res.pending_items = [i for i in run.items if i["confirm"] != "yes"]
+    res.to_confirm = [i for i in run.items if i["confirm"] == "yes"]
     res.pending_held = [h for h in res.held if not h["decision"]]
-    build_summaries(res, inst)
+    build_summaries(res)
     return res
 
 
-def build_summaries(res, inst):
+def build_summaries(res):
     m = res.m
     window = int(m.setting("recruiter_window_years", 2))
     min_batch = int(m.setting("min_batch_records", 30))
     bands = m.t["salary_bands"]
-    by_company, by_year = {}, {}
-    for pid, _, year, degree, branch, cid, pay in res.placements:
-        by_company.setdefault(cid, []).append(year)
-        by_year.setdefault(year, []).append((cid, pay))
+    by_company, by_year, recruiters_in, two_offers = {}, {}, {}, {}
+    for p in res.placements:
+        # a student with two offers counts once in the batch, and once at each of the two companies
+        y = p["graduating_year"]
+        by_year.setdefault(y, []).append(p["pay_lpa"])
+        for cid in (p["company_id"], p["company_id_2"]):
+            if cid:
+                by_company.setdefault(cid, []).append(y)
+                recruiters_in.setdefault(y, set()).add(cid)
+        if p["company_id_2"]:
+            two_offers[y] = two_offers.get(y, 0) + 1
     years = sorted(by_year)
     latest = years[-1] if years else None
     start = years[0] if years else None
     in_window = set(range(latest - window + 1, latest + 1)) if latest else set()
     alumni_at = {}
     for a in res.alumni:
-        cid, etype, is_founder = a[7], a[8], a[12]
-        if cid and etype == "company" and is_founder != "yes":
+        cid = a["company_id"]
+        # a founder at their own company is self-employed, not an alumnus working at an employer
+        if cid and a["employer_type"] == "Company" and a["role_family"] != "Founder":
             alumni_at[cid] = alumni_at.get(cid, 0) + 1
     res.companies = []
-    for cid in sorted(set(by_company) | {a[7] for a in res.alumni if a[7]}, key=lambda c: m.company[c]["company"].lower()):
+    for cid in sorted(set(by_company) | {a["company_id"] for a in res.alumni if a["company_id"]},
+                      key=lambda c: m.company[c]["company"].lower()):
         ys = sorted(set(by_company.get(cid, [])))
         placed = len(by_company.get(cid, []))
         if not ys:
-            status = "never"
+            status = "Never"
         elif ys[0] in in_window and ys[0] != start:
-            status = "new"
+            status = "New"
         elif len(ys) >= 2 and not (set(ys) & in_window):
-            status = "stopped"
+            status = "Stopped"
         elif len(ys) == 1:
-            status = "one_time"
+            status = "One Time"
         else:
-            status = "repeat"
+            status = "Repeat"
         ac = alumni_at.get(cid, 0)
-        res.companies.append([cid, inst, m.company[cid]["company"], m.company[cid]["sector"] or None, placed,
-                              ys[0] if ys else None, ys[-1] if ys else None, len(ys), ac, status,
-                              "yes" if ac > 0 and placed == 0 else "no", "yes" if ac > 0 and placed > 0 else "no"])
+        res.companies.append({"company_id": cid, "company_name": m.company[cid]["company"],
+                              "sector": m.company[cid]["sector"] or None, "students_placed_total": placed,
+                              "first_seen_year": ys[0] if ys else None, "last_seen_year": ys[-1] if ys else None,
+                              "years_active": len(ys), "alumni_count": ac, "recruiter_status": status,
+                              "is_untapped": "Yes" if ac > 0 and placed == 0 else "No",
+                              "has_alumni_today": "Yes" if ac > 0 and placed > 0 else "No"})
+    res.batch_cols = (["graduating_year", "students_placed", "students_with_two_offers", "recruiters", "pay_median"]
+                      + [b["column"] for b in bands]
+                      + ["alumni_records", "alumni_at_same_year_recruiters", "stayed_share", "stayed_note"])
     res.batches = []
     for y in years:
         rows = by_year[y]
-        pays = [p for _, p in rows if p is not None]      # records from an expanded counts sheet have no pay
+        pays = [p for p in rows if p is not None]      # records from an expanded counts sheet have no pay
         counts = []
         for b in bands:
             lo = float(b["min_lpa"]) if b["min_lpa"] else float("-inf")
             hi = float(b["max_lpa"]) if b["max_lpa"] else float("inf")
             counts.append(sum(1 for p in pays if lo <= p < hi))
-        recruiters = {c for c, _ in rows}
-        alumni = [a for a in res.alumni if a[6] == y and a[2] == "Engineering"]
-        same = sum(1 for a in alumni if a[7] in recruiters)
+        recruiters = recruiters_in[y]
+        alumni = [a for a in res.alumni if a["graduating_year"] == y and a["program_group"] == "Engineering"]
+        same = sum(1 for a in alumni if a["company_id"] in recruiters)
         if not alumni:
-            share, note = None, "no alumni yet"
+            share, note = None, "No Alumni Yet"
         elif len(alumni) < min_batch:
-            share, note = None, "too few to read"
+            share, note = None, "Too Few To Read"
         else:
-            share, note = round(same / len(alumni), 4), "estimate"
+            share, note = round(same / len(alumni), 4), "Estimate"
         med = round(statistics.median(pays), 2) if pays else None
-        res.batches.append([inst, y, len(rows), len(recruiters), med] + counts + [len(alumni), same, share, note])
-    res.batch_cols = (["institute_id", "graduating_year", "students_placed", "recruiters", "pay_median"]
-                      + [b["column"] for b in bands]
-                      + ["alumni_records", "alumni_at_same_year_recruiters", "stayed_share", "stayed_note"])
+        res.batches.append(dict(zip(res.batch_cols, [y, len(rows), two_offers.get(y, 0), len(recruiters), med] + counts
+                                    + [len(alumni), same, share, note])))
     res.year_range = (start, latest)
 
 
 # ====================================================================== run folder and workbooks
 
+WORK = "work"       # the folder of run folders, inside the institute folder
+
+
+def folder_name(name, fallback):
+    """An institute name made safe as a folder name on Windows, macOS and Linux: characters a folder name
+    cannot hold become spaces; an empty result uses the fallback (the institute ID)."""
+    text = "".join(" " if ch in '<>:"/\\|?*' or ord(ch) < 32 else ch for ch in str(name or ""))
+    text = " ".join(text.split()).rstrip(". ")
+    if text.split(".")[0].upper() in ("CON", "PRN", "AUX", "NUL") or re.match(r"(?i)(COM|LPT)\d$", text.split(".")[0]):
+        text = ""
+    return text or fallback
+
+
+def deliver_dir(run_dir):
+    """The institute folder that holds a run's ops log and upload: two levels above the run folder
+    (<institute>/work/<run_id>), so moving the whole output folder keeps a run working."""
+    work = os.path.dirname(os.path.abspath(run_dir))
+    if os.path.basename(work) != WORK:
+        raise SystemExit("This run folder was made by an older version of the tool (its workbooks were inside the "
+                         "run folder): %s. Start a new run with pass 1; answers saved in master/ are reused, so "
+                         "nothing decided is asked again." % run_dir)
+    return os.path.dirname(work)
+
+
+def ops_log_path(run_dir, run_id):
+    return os.path.join(deliver_dir(run_dir), "ops_log_%s.xlsx" % run_id)
+
+
+def upload_path(run_dir, run_id):
+    return os.path.join(deliver_dir(run_dir), "upload_%s.xlsx" % run_id)
+
+
 def load_state(run_dir):
+    deliver_dir(run_dir)            # an old run folder is refused before anything is worked out
     with io.open(os.path.join(run_dir, "state.json"), encoding="utf-8") as f:
         return json.load(f)
 
@@ -665,25 +987,27 @@ def load_decisions(run_dir):
 README = [
     ("What this workbook is", "The ops log of one run. It is the full record: what was read, what was changed and why, what is held, and what waits for a person."),
     ("Two passes", "Pass 1 makes only this workbook. Pass 2 makes the upload workbook, and only when nothing is pending."),
-    ("run_summary", "Counts for every file and sheet. Rows read = non-data rows + blank rows + data rows. Records = clean + auto-fixed + waiting + held + excluded + left out + merged."),
+    ("run_summary", "Counts for every file and sheet. Rows read = non-data rows + blank rows + trailing empty rows + data rows. Trailing empty rows sit after the last filled row and hold nothing. Records = clean + auto-fixed + waiting + held + excluded + left out + merged."),
     ("row_balance", "One line per file and sheet: data rows in, records, rows out, waiting, held, out of scope, kept out by a decision, left out by a year-overlap decision, merged repeats. The check is OK when every record is accounted for. A refused file or sheet is a line with NOT READ."),
     ("before_after", "A few rows of each sheet as received (left of the arrow) next to the same rows as cleaned (right), then rows the tool changed. In pass 1 it holds only rows that are already settled."),
     ("suggestions", "Problems with the tool itself that a run found: what went wrong, an example row, the exact change proposed, and its risk. Nothing here is applied until the tool's owner says yes to that line."),
     ("One year in two files or sheets", "The tool stops and asks: keep both, keep one, or merge. Rows left out by that answer are in held_rows with the reason overlap_left_out. Merge: a record in two sources counts once; repeats inside one source are kept."),
     ("column_mapping", "Every column of every table read: its heading, the standard field it maps to, and how that was decided (alias, AI plus person, layout profile)."),
-    ("review_queue", "Values and layout questions that need a person. A decision is saved to master/ and is never asked again."),
-    ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values."),
+    ("review_queue", "Values and layout questions that need a person. Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
+    ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, an alumni batch that is not a year, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values. Rows a person removed are here too (removed_by_person), with who removed them."),
+    ("Required fields", "The upload never has a blank in these columns. Placements: graduating_year, degree, branch, offer_type, company_name. Alumni: uuid, program_group, degree, degree_level, branch, graduating_year. Unknown is a value a person chose; a blank is never written. A degree or branch the file does not give is asked once per branch (or degree), with a suggestion when the same branch has one degree everywhere else in the files."),
     ("change_log", "One line per value the tool changed. A record with no line here was clean as received. A value a person typed for a held row has the rule value_given_in_sitting: before is the raw value, after is the final value."),
     ("audit", "One line per record in the upload workbook, with its raw values as received (never a value typed in the sitting), where it came from, and every unused column."),
     ("How to decide", "Run the raw-data-cleanup skill. It shows each pending item and records the decision. Never edit master/ by hand."),
-    ("Assumption: one row = one student", "Each placement row counts as one placed student. A student with two offers counts twice. Identical rows are kept."),
+    ("Assumption: one row = one student", "Each placement row counts as one placed student. Identical rows are kept. A student listed on two rows (no student ID to tell) counts twice."),
+    ("Two companies in one cell", "The row is held. A person keeps the first, the second, or both. Both: one row, with the second company in company_id_2, company_name_2 and offer_type_2; the student counts once in the batch and once at each company (batch_summary students_with_two_offers). One pay for both: note 'Pay company not clear'. Two pays: a person gives the one the row keeps."),
     ("Assumption: graduating year", "A two-year name such as 2022-23 means graduating year 2023. A single year is asked once."),
     ("Assumption: pay", "Pay is stored in LPA. Rupees per year are divided by 100000; rupees per month are multiplied by 12 and divided by 100000. Below 100000 a unit is never taken from the size of the numbers: it is stated in the file or confirmed by a person."),
     ("Salary bands", "A band includes its lower edge and excludes its upper edge: 4.0 falls in 4-6. A record "
                      "with no pay (from a counts sheet a person chose to expand) is in students_placed but in no band."),
     ("Pay", "Every pay is in LPA. A number of 100000 or more is rupees per year and is divided by 100000 "
             "(change_log rule pay_unit_converted). A result above 200 LPA or below 0.5 LPA is held for a person. Limits are in master/settings.csv."),
-    ("Never done by the tool", "Removing identical rows (unless a person chose merge for one year in two sources), filling a missing pay, reading (I) as internship, splitting a two-company cell, matching people across files."),
+    ("Never done by the tool", "Removing identical rows (unless a person chose merge for one year in two sources), filling a missing pay, reading (I) as internship, choosing between two companies in one cell, splitting a row into two, matching people across files."),
 ]
 
 
@@ -714,10 +1038,17 @@ def row_balance(res):
                 reasons[(file, sheet)] = note
     for it in res.run.items:
         if it["source_file"] and it["field"] in ("csv_delimiter", "header_row", "table_split", "table_shape"):
-            key = (it["table"], it["source_file"], it["source_sheet"])
-            if not any(k[1:] == key[1:] for k in stats):
-                stats[key] = ["", ["waiting for layout answers"]]
-                reasons[key[1:]] = "Open question: %s" % it["field"]
+            # one heading question may cover several sheets of the same layout: each is waiting
+            for file, sheet in it["store"].get("sheets") or [(it["source_file"], it["source_sheet"])]:
+                key = (it["table"], file, sheet)
+                if not any(k[1:] == key[1:] for k in stats):
+                    stats[key] = ["", ["waiting for layout answers"]]
+                    reasons[key[1:]] = "Open question: %s" % it["field"]
+    # a mapped sheet waiting on a column question names it too
+    for it in res.run.items:
+        key = (it["table"], it["source_file"], it["source_sheet"])
+        if it["source_file"] and "waiting for layout answers" in stats.get(key, ["", []])[1]:
+            reasons.setdefault(key[1:], "Open question: %s" % it["field"])
     rows, total, not_ok = [], {}, {}
     for key in sorted(stats, key=lambda k: (k[0] != "placements", k[1], k[2])):
         table, file, sheet = key
@@ -761,34 +1092,35 @@ def row_balance(res):
 def before_after(res, per_sheet=5):
     """A few rows as received next to the same rows as cleaned: the first rows of each sheet, then rows the tool changed."""
     m = res.m
-    clean_p = {r[0]: r for r in res.placements}
-    clean_a = {r[0]: r for r in res.alumni}
+    clean_p = {r["placement_id"]: r for r in res.placements}
+    clean_a = {r["uuid"]: r for r in res.alumni}
     changes = {}
     for c in res.change:
-        if c[2] != "(row)":
-            changes.setdefault((c[0], c[1]), []).append("%s: %s" % (c[2], c[5]))
+        if c["column"] != "(row)":
+            changes.setdefault((c["table"], c["record_id"]), []).append("%s: %s" % (c["column"], c["rule"]))
     by_sheet = {}
     for a in res.audit:
-        by_sheet.setdefault((a[0], a[2], a[3]), []).append(a)
+        by_sheet.setdefault((a["table"], a["source_file"], a["source_sheet"]), []).append(a)
 
     def company(cid):
         return m.company[cid]["company"] if cid and cid in m.company else ""
 
     rows = []
     for key in sorted(by_sheet, key=lambda k: (k[0] != "placements", k[1], k[2])):
-        recs = sorted(by_sheet[key], key=lambda a: (a[4] if isinstance(a[4], int) else 0, a[1]))
+        recs = sorted(by_sheet[key], key=lambda a: (a["source_row"] if isinstance(a["source_row"], int) else 0, a["record_id"]))
         first = recs[:per_sheet]
-        changed = [a for a in recs[per_sheet:] if (a[0], a[1]) in changes][:per_sheet]
+        changed = [a for a in recs[per_sheet:] if (a["table"], a["record_id"]) in changes][:per_sheet]
         for a in first + changed:
-            table, rid = a[0], a[1]
+            table, rid = a["table"], a["record_id"]
             if table == "placements":
                 r = clean_p[rid]
-                after = [rid, r[2], r[3], r[4], company(r[5]), r[6], ""]
+                after = [rid, r["graduating_year"], r["degree"], r["branch"], company(r["company_id"]), r["pay_lpa"], ""]
             else:
                 r = clean_a[rid]
-                after = [rid, r[6], r[3], r[5], company(r[7]), "", r[9]]
-            rows.append([table, a[2], a[3], a[4], a[5] or a[10], a[6], a[7], a[8], a[9], a[11], "->"] + after
-                        + ["; ".join(changes.get((table, rid), [])) or "as received"])
+                after = [rid, r["graduating_year"], r["degree"], r["branch"], company(r["company_id"]), "", r["role"]]
+            rows.append([table, a["source_file"], a["source_sheet"], a["source_row"], a["raw_year"] or a["raw_batch"],
+                         a["raw_program"], a["raw_branch"], a["raw_company"], a["raw_pay"], a["raw_designation"], "->"]
+                        + after + ["; ".join(changes.get((table, rid), [])) or "as received"])
     return rows
 
 
@@ -822,13 +1154,116 @@ def print_balance(res):
         "%s%s: %s" % (f, " / " + sh if sh else "", why) for f, sh, why in refused) + ")"))
 
 
+# ====================================================================== suggestions for pending items (step 10)
+# Order (ruling P52): a suggestion the files give (a rule) stays; else the AI's proposal (propose command);
+# else the answer an earlier master holds (--suggest-from). A suggestion is never a decision: a person approves it,
+# or an AI signs it with decide.py where it may (sector, role, seniority), saved unverified.
+PROPOSE_OK = {"sector", "role", "seniority", "degree", "branch", "missing_degree", "missing_branch"}
+SUGGEST_FROM_OK = {"sector", "role", "seniority", "degree", "branch"}
+CONFIDENCE = ("high", "medium", "low")
+
+
+def proposals_path(run_dir):
+    return os.path.join(run_dir, "proposals.json")
+
+
+def load_proposals(run_dir):
+    if os.path.exists(proposals_path(run_dir)):
+        with io.open(proposals_path(run_dir), encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def earlier_answer(other, m, state, it):
+    """The answer the earlier master holds for this item, written as an answer decide.py takes; else ""."""
+    st, field = it["store"], it["field"]
+    if field == "sector":
+        oc = other.company.get(other.company_by_alias.get(other.company_key(m.company[st["company_id"]]["company"])))
+        if oc and oc["sector_decided"] == "yes":
+            return "not a company" if oc["employer_type"] == "Unknown" and not oc["sector"] else (oc["sector"] or clean.UNKNOWN)
+    elif field == "role":
+        r = other.role_alias.get(st["alias"])
+        if r:
+            return "%s|%s" % (r["role"], r["role_family"] or clean.UNKNOWN)
+    elif field == "seniority":
+        r = other.seniority_title.get(st["alias"])
+        if r and r["level"]:
+            return r["level"]
+    elif field == "degree":
+        r = other.degree_alias.get(st["alias"])
+        if r:
+            return "%s|%s|%s" % (r["degree"], r["degree_level"], r["program_group"])
+    elif field == "branch":
+        orow, _ = other.find_institute(state.get("institute_name", ""))
+        r = other.branch_lookup(st["alias"], orow["institute_id"] if orow else "")
+        if r:
+            return "%s|%s" % (r["branch"], r["program_group"]) if r["program_group"] else r["branch"]
+    return ""
+
+
+def add_suggestions(run_dir, state, res):
+    """Fill the suggestion of each pending value item that the files left without one."""
+    props = load_proposals(run_dir)
+    other = Master(state["suggest_from"]) if state.get("suggest_from") else None
+    for it in res.pending_items:
+        if it["field"] not in PROPOSE_OK or it["suggestion"]:
+            continue
+        p = props.get(it["queue_id"])
+        if p:
+            it.update(suggestion=p["suggestion"], suggested_by="ai", confidence=p["confidence"], suggestion_reason=p["reason"])
+        elif other and it["field"] in SUGGEST_FROM_OK:
+            v = earlier_answer(other, res.m, state, it)
+            if v:
+                it.update(suggestion=v, suggested_by="earlier master", confidence="medium",
+                          suggestion_reason="The answer saved in the earlier master (%s). Not verified for this run: "
+                                            "approve it or give the right value" % state["suggest_from"])
+
+
+def propose(run_dir, path):
+    """Save the AI's suggestions for pending items from a CSV: queue_id, suggestion, confidence, reason.
+    Returns (saved ids, refused lines). Nothing is decided: the items stay pending."""
+    with io.open(os.path.join(run_dir, "pending.json"), encoding="utf-8") as f:
+        pending = {i["queue_id"]: i for i in json.load(f)["pending_items"]}
+    with io.open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if rows and not {"queue_id", "suggestion", "confidence", "reason"} <= set(rows[0]):
+        raise SystemExit("The proposals file needs the columns queue_id, suggestion, confidence, reason")
+    props, saved, refused = load_proposals(run_dir), [], []
+    for n, r in enumerate(rows, 2):
+        qid, sug = (r.get("queue_id") or "").strip(), tidy(r.get("suggestion"))
+        conf, why = (r.get("confidence") or "").strip().lower(), tidy(r.get("reason"))
+        it = pending.get(qid)
+        problem = ("%s is not a pending item of this run" % qid if not it else
+                   "an AI may suggest only for %s (this is %s)" % (", ".join(sorted(PROPOSE_OK)), it["field"])
+                   if it["field"] not in PROPOSE_OK else
+                   "no suggestion" if not sug else
+                   "confidence must be high, medium or low" if conf not in CONFIDENCE else
+                   "no reason" if not why else
+                   "a seniority level is Entry, Mid, Senior, Leadership or Unknown"
+                   if it["field"] == "seniority" and norm(sug) not in [norm(x) for x in master.SENIORITY_LEVELS + ["Unknown"]]
+                   else "")
+        if not problem and it["suggestion"] and it["suggested_by"] not in ("ai", "earlier master"):
+            problem = "the files already suggest '%s'; that suggestion is kept" % it["suggestion"]
+        if problem:
+            refused.append("line %d: %s" % (n, problem))
+            continue
+        props[qid] = {"suggestion": sug, "confidence": conf, "reason": why}
+        saved.append(qid)
+    with io.open(proposals_path(run_dir), "w", encoding="utf-8") as f:
+        json.dump(props, f, indent=1, ensure_ascii=False)
+    return saved, refused
+
+
 def write_ops_log(run_dir, state, res, pass_reached):
     run_id = state["run_id"]
+    add_suggestions(run_dir, state, res)
     decisions = load_decisions(run_dir)
     seen = state.setdefault("items_seen", {})
-    for it in res.pending_items:
+    to_confirm = getattr(res, "to_confirm", [])
+    for it in res.pending_items + to_confirm:
         seen[it["queue_id"]] = it
-    pending_ids = {it["queue_id"] for it in res.pending_items}
+    # an AI answer waiting for a person shows with its suggestion (the saved value) and no decision yet
+    pending_ids = {it["queue_id"] for it in res.pending_items + to_confirm}
     queue = [QUEUE_COLS]
     for qid, it in seen.items():
         d = decisions.get(qid, {}) if qid not in pending_ids else {}
@@ -848,6 +1283,10 @@ def write_ops_log(run_dir, state, res, pass_reached):
     add("Run", "Pass reached", pass_reached, "Pass 2 writes the upload workbook" if pass_reached == 2 else "Pass 1 writes this workbook only")
     add("Run", "Pending review items", len(res.pending_items), "Each must be decided before pass 2")
     add("Run", "Pending held rows", len(res.pending_held), "Each must be decided before pass 2")
+    add("Run", "AI answers to confirm", len(to_confirm),
+        "Saved by an AI, used in the upload, not verified. They do not stop pass 2; a person approves or changes each")
+    if state.get("suggest_from"):
+        add("Run", "Suggestions from an earlier master", state["suggest_from"], "Its answers are shown as suggestions only")
     add("Run", "Master folder", state["master"], "")
     if res.year_range[0]:
         add("Run", "Data year range", "%s to %s" % res.year_range, "Graduating years in the clean placements")
@@ -883,16 +1322,17 @@ def write_ops_log(run_dir, state, res, pass_reached):
         "Open lines in the suggestions sheet. The tool is changed only after its owner approves each one")
     mapping = [MAPPING_COLS] + [[run_id] + [r[k] for k in MAPPING_COLS[1:]] for r in res.run.mapping]
     held = [HELD_COLS] + [[h[k] for k in HELD_COLS] for h in res.held]
-    change = [CHANGE_COLS] + [[run_id] + r for r in res.change]
-    audit = [AUDIT_COLS] + [[run_id] + r for r in res.audit]
-    path = os.path.join(run_dir, "ops_log_%s.xlsx" % run_id)
+    change = sheet_rows(CHANGE_COLS, res.change, lead=[run_id])
+    audit = sheet_rows(AUDIT_COLS, res.audit, lead=[run_id])
+    path = ops_log_path(run_dir, run_id)
     write_xlsx(path, [("README", [["topic", "text"]] + [list(x) for x in README]), ("run_summary", summary),
                       ("row_balance", [BALANCE_COLS] + balance),
                       ("before_after", [BEFORE_AFTER_COLS] + before_after(res)),
                       ("column_mapping", mapping), ("held_rows", held), ("review_queue", queue),
                       ("change_log", change), ("audit", audit),
                       ("suggestions", [SUGGESTION_COLS] + [[x.get(k, "") for k in SUGGESTION_COLS] for x in suggestions])])
-    pending = {"run_id": run_id, "pending_items": res.pending_items, "pending_held": res.pending_held}
+    pending = {"run_id": run_id, "pending_items": res.pending_items, "pending_held": res.pending_held,
+               "to_confirm": to_confirm}
     with io.open(os.path.join(run_dir, "pending.json"), "w", encoding="utf-8") as f:
         json.dump(pending, f, indent=1, ensure_ascii=False)
     save_state(run_dir, state)
@@ -900,11 +1340,11 @@ def write_ops_log(run_dir, state, res, pass_reached):
 
 
 def write_upload(run_dir, state, res):
-    path = os.path.join(run_dir, "upload_%s.xlsx" % state["run_id"])
-    write_xlsx(path, [("placements_clean", [PLACEMENT_COLS] + res.placements),
-                      ("alumni_clean", [ALUMNI_COLS] + res.alumni),
-                      ("company_summary", [COMPANY_COLS] + res.companies),
-                      ("batch_summary", [res.batch_cols] + res.batches)])
+    path = upload_path(run_dir, state["run_id"])
+    write_xlsx(path, [("placements_clean", sheet_rows(PLACEMENT_COLS, res.placements)),
+                      ("alumni_clean", sheet_rows(ALUMNI_COLS, res.alumni)),
+                      ("company_summary", sheet_rows(COMPANY_COLS, res.companies)),
+                      ("batch_summary", sheet_rows(res.batch_cols, res.batches))])
     return path
 
 
@@ -926,7 +1366,8 @@ def describe_pending(res, limit=40):
 
 SITTING_ORDER = ["refused_acknowledge", "csv_delimiter", "header_row", "table_split", "table_shape", "column_mapping",
                  "column_conflict", "year_meaning", "year_missing", "pay_unit", "pay_range", "make_alumni_ids",
-                 "year_overlap", "offer_tag", "company", "degree", "branch", "founder", "sector", "role"]
+                 "year_overlap", "offer_tag", "one_company", "company", "degree", "branch", "missing_degree", "missing_branch",
+                 "sector", "role", "seniority"]
 
 
 def show(run_dir):
@@ -947,6 +1388,11 @@ def show(run_dir):
         print("   why       : %s" % h["suggestion"])
         print("   to release: %s" % h["to_release"])
     show_items(items[layout_n:], "ROUNDS 3 TO 5 - VALUES")
+    confirm = pending.get("to_confirm", [])
+    if confirm:
+        print()
+        print("%d AI answer(s) to confirm. They are used in the upload and do not stop pass 2." % len(confirm))
+    show_items(confirm, "ROUND 6 - AI ANSWERS TO CONFIRM (approve or change; a person only)")
     return 0
 
 
@@ -983,7 +1429,9 @@ def default_out(out_dir, inputs):
     return out_dir
 
 
-def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=None):
+def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=None, suggest_from=None):
+    if suggest_from and not os.path.isfile(os.path.join(suggest_from, "settings.csv")):
+        raise SystemExit("--suggest-from is not a master folder: %s (it has no settings.csv)" % suggest_from)
     if run_dir:
         state = load_state(run_dir)
     else:
@@ -1000,9 +1448,10 @@ def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=
             raise SystemExit("Two input files have the same name (%s). Every count and question names a file by its "
                              "name, so they could not be told apart. Rename one copy and run again." % ", ".join(twice))
         out_dir = default_out(out_dir, placements + alumni)
-        os.makedirs(out_dir, exist_ok=True)
+        work = os.path.join(out_dir, folder_name(row["institute_name"], row["institute_id"]), WORK)
+        os.makedirs(work, exist_ok=True)
         while True:                     # a second run started in the same minute gets its own folder
-            run_dir = os.path.join(out_dir, run_id)
+            run_dir = os.path.join(work, run_id)
             try:
                 os.mkdir(run_dir)       # fails if another run just took the name, even at the same instant
                 break
@@ -1013,18 +1462,21 @@ def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=
                  "master": os.path.abspath(master_dir), "placements": [os.path.abspath(p) for p in placements],
                  "alumni": [os.path.abspath(p) for p in alumni], "items_seen": {},
                  "layouts_at_start": current_layouts(m, row["institute_id"])}
+    if suggest_from:            # kept for every later pass of this run
+        state["suggest_from"] = os.path.abspath(suggest_from)
     res = compute(state["master"], state["institute_id"], state["placements"], state["alumni"], state.get("layouts_at_start"))
     # pass 1 again after an undo or a new answer: the upload of an earlier pass 2 no longer matches the decisions
-    drop_old_upload(run_dir)
+    drop_old_upload(run_dir, state)
     path = write_ops_log(run_dir, state, res, 1)
     return run_dir, path, res
 
 
-def drop_old_upload(run_dir):
-    """An upload workbook from an earlier pass 2 must not outlive a run that no longer passes."""
-    for name in os.listdir(run_dir):
-        if name.startswith("upload_") and name.endswith(".xlsx"):
-            os.remove(os.path.join(run_dir, name))
+def drop_old_upload(run_dir, state):
+    """An upload workbook from an earlier pass 2 must not outlive a run that no longer passes.
+    Only this run's upload: another run of the same institute keeps its own."""
+    path = upload_path(run_dir, state["run_id"])
+    if os.path.exists(path):
+        os.remove(path)
 
 
 def pass2(run_dir):
@@ -1032,16 +1484,34 @@ def pass2(run_dir):
     res = compute(state["master"], state["institute_id"], state["placements"], state["alumni"], state.get("layouts_at_start"))
 
     if res.pending_items or res.pending_held:
-        drop_old_upload(run_dir)
+        drop_old_upload(run_dir, state)
         write_ops_log(run_dir, state, res, 1)
         return None, res
     if not res.placements and not res.alumni:
-        drop_old_upload(run_dir)
+        drop_old_upload(run_dir, state)
         write_ops_log(run_dir, state, res, 1)
         raise SystemExit("Pass 2 stopped: no clean records at all. Every file or sheet was refused or skipped.")
+    blank = blank_required(res)
+    if blank:
+        drop_old_upload(run_dir, state)
+        write_ops_log(run_dir, state, res, 1)
+        raise SystemExit("Pass 2 stopped: %d record(s) have a blank required field, so no upload was made. "
+                         "This is a gap in the tool, not in the answers; log it with the suggest command. First ones: %s"
+                         % (len(blank), "; ".join(blank[:10])))
     upload = write_upload(run_dir, state, res)
     write_ops_log(run_dir, state, res, 2)
     return upload, res
+
+
+def blank_required(res):
+    """Every record with a blank required field, as "table id: fields". Unknown is a value; blank is not."""
+    out = []
+    for table, records, id_col in (("placements", res.placements, "placement_id"), ("alumni", res.alumni, "uuid")):
+        for r in records:
+            gaps = [c for c in REQUIRED[table] if r.get(c) in (None, "")]
+            if gaps:
+                out.append("%s %s: %s" % (table, r.get(id_col) or "(no id)", ", ".join(gaps)))
+    return out
 
 
 def suggest(run_dir, what=None, example="", change="", risk="", sid=None, status=None, note="", today=None):
@@ -1068,7 +1538,7 @@ def suggest(run_dir, what=None, example="", change="", risk="", sid=None, status
     try:                                # put the line in the ops workbook now; the script it reports may be the one that fails
         state = load_state(run_dir)
         res = compute(state["master"], state["institute_id"], state["placements"], state["alumni"], state.get("layouts_at_start"))
-        done = any(n.startswith("upload_") for n in os.listdir(run_dir)) and not (res.pending_items or res.pending_held)
+        done = os.path.exists(upload_path(run_dir, state["run_id"])) and not (res.pending_items or res.pending_held)
         write_ops_log(run_dir, state, res, 2 if done else 1)
         written = True
     except Exception as e:              # noqa: BLE001
@@ -1086,6 +1556,11 @@ def main(argv=None):
     p1.add_argument("--master", default=os.path.join(SKILL_DIR, "master"))
     p1.add_argument("--out", help="where run folders are made; default: an output folder next to the input files")
     p1.add_argument("--run", help="an existing run folder: run pass 1 again after decisions")
+    p1.add_argument("--suggest-from", help="an earlier master folder: its answers are shown as suggestions only "
+                                           "(sector, role, seniority, degree, branch)")
+    p6 = sub.add_parser("propose", help="save the AI's suggestions for pending items; nothing is decided")
+    p6.add_argument("--run", required=True)
+    p6.add_argument("--file", required=True, help="CSV with queue_id, suggestion, confidence (high/medium/low), reason")
     p2 = sub.add_parser("pass2")
     p2.add_argument("--run", required=True)
     p3 = sub.add_parser("show", help="list what is pending in a run, in sitting order")
@@ -1108,8 +1583,24 @@ def main(argv=None):
     if getattr(a, "run", None) and not os.path.isfile(os.path.join(a.run, "state.json")):
         print("Not a run folder: %s (it has no state.json). Use the folder that pass 1 printed." % a.run)
         return 2
+    if getattr(a, "run", None):
+        try:
+            deliver_dir(a.run)
+        except SystemExit as e:
+            print(e)
+            return 2
     if a.cmd == "show":
         return show(a.run)
+    if a.cmd == "propose":
+        if not os.path.isfile(a.file):
+            print("Not a file: %s" % a.file)
+            return 2
+        saved, refused = propose(a.run, a.file)
+        pass1(None, None, None, None, run_dir=a.run)        # the ops log and pending.json show the suggestions now
+        print("Suggestions saved: %d. Refused: %d" % (len(saved), len(refused)))
+        for line in refused:
+            print("  " + line)
+        return 0 if not refused else 1
     if a.cmd == "suggest":
         sid, written = suggest(a.run, a.what, a.example, a.change, a.risk, a.id, a.status, a.note)
         print("Suggestion %s saved in %s" % (sid, suggestions_path(a.run)))
@@ -1133,7 +1624,12 @@ def main(argv=None):
                 ap.error("not a file: %s" % p)
         if not a.run and not os.path.isfile(os.path.join(a.master, "settings.csv")):
             ap.error("not a master folder: %s" % a.master)
-        run_dir, path, res = pass1(a.master, a.institute, a.placements, a.alumni, a.out, a.run)
+        try:
+            run_dir, path, res = pass1(a.master, a.institute, a.placements, a.alumni, a.out, a.run,
+                                       suggest_from=a.suggest_from)
+        except SystemExit as e:
+            print(e)
+            return 2
         n = len(res.pending_items) + len(res.pending_held)
         print("Run folder : %s" % run_dir)
         print("Ops log    : %s" % path)
@@ -1153,7 +1649,7 @@ def main(argv=None):
             print_balance(res)
             return 1
         print("Upload workbook: %s" % upload)
-        print("Ops log        : %s" % os.path.join(a.run, "ops_log_%s.xlsx" % os.path.basename(os.path.normpath(a.run))))
+        print("Ops log        : %s" % ops_log_path(a.run, load_state(a.run)["run_id"]))
         print_balance(res)
         print("Placements %d, alumni %d, companies %d, batches %d"
               % (len(res.placements), len(res.alumni), len(res.companies), len(res.batches)))

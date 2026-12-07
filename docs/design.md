@@ -132,6 +132,11 @@ is settled in the sitting (a value, or `Unknown`). A missing degree or branch is
 (`missing_degree`, `missing_branch`), and pass 2 refuses any blank required field. Rows a
 person removes stay in `held_rows` as `removed_by_person`, so the row balance still adds up.
 
+A held row whose company, pay, placement year or alumni batch is blank or unreadable can also
+be kept with that value `Unknown` (fix F01, D87): a person chooses it, never the tool. Company
+Unknown counts as placed but is never a recruiter; pay Unknown is out of the pay figures; year
+Unknown gets one `Unknown` line in `batch_summary` and is out of every year trend.
+
 ## 9. Where values come from
 
 | Kind | Examples | Person involved |

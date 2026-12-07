@@ -61,9 +61,9 @@ MAPPING_COLS = ["run_id", "source_file", "source_sheet", "table_no", "header_row
                 "decided_by", "note"]
 
 TO_RELEASE = {
-    "company_missing": "Give the company (changed: company=...), or reject the row",
-    "pay_unreadable": "Give the pay in LPA (changed: pay=6.5), or reject the row. 100000 or more is read as rupees per year: pay=800000 is 8 LPA",
-    "year_unreadable": "Give the graduating year (changed: year=...), or reject the row",
+    "company_missing": "Give the company (changed: company=...), keep the row with company Unknown (unknown), or reject the row",
+    "pay_unreadable": "Give the pay in LPA (changed: pay=6.5), keep the row with pay Unknown (unknown), or reject the row. 100000 or more is read as rupees per year: pay=800000 is 8 LPA",
+    "year_unreadable": "Give the graduating year (changed: year=...), keep the row with year Unknown (unknown), or reject the row",
     "two_companies_in_cell": ("Keep the first company (changed: keep=a), the second (keep=b), or both on this one row "
                               "(keep=both), or remove the row (removed). One row is one student: it is never split. "
                               "Add ;pay=6.5 when the pay cell has a pay for each company. Add ;place=yes to keep=a or keep=b "
@@ -72,9 +72,12 @@ TO_RELEASE = {
     "not_data_unclear": "Approve if this is a real data row, reject if it is a footer or note",
     "duplicate_id_conflict": "Reject the wrong copy, or give a copy that is another person its own ID (changed: record_id=...); the copy that still has the ID is released once it is the only one",
     "record_id_missing": "Give an ID (changed: record_id=...), or reject the row",
-    "batch_unreadable": "Give the graduating year (changed: batch=2021), or remove the row (removed). Several rows: --id H-1,H-2",
+    "batch_unreadable": "Give the graduating year (changed: batch=2021), keep the row with year Unknown (unknown), or remove the row (removed). Several rows: --id H-1,H-2",
     "removed_by_person": "A person removed every row with this value. To bring the rows back, undo that answer (decide.py undo)",
 }
+
+# a held row with a blank or broken required value can be kept as Unknown (fix F01, ruling P61): the field it fills
+UNKNOWN_FIELD = {"company_missing": "company", "pay_unreadable": "pay", "year_unreadable": "year", "batch_unreadable": "batch"}
 
 # a pass 2 upload never has a blank in these columns (ruling P46, fix plan step 7): Unknown is a value, blank is not
 REQUIRED = {"placements": ["graduating_year", "degree", "branch", "offer_type", "company_name"],
@@ -189,15 +192,21 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                                                          "type the company (changed: company=...)" % len(cell["parts"]))
             a, b = cell["parts"]
             cell, cell2 = {"a": (a, None), "b": (b, None), "both": (a, b)}[keep]
+        if row.get("unknown") == "company" and cell["status"] == "missing":
+            # a person kept the row with company Unknown: counted as placed, never a recruiter (fix F01)
+            cell = {"status": "unknown", "name": clean.UNKNOWN, "tag": "", "offer_type": clean.offer_type_of(m, "")}
         for c in (cell, cell2):
             if c and c["status"] == "missing":
                 return "held", "company_missing", c["reason"]
             if c and c["status"] == "out_of_scope":
                 return "held", "out_of_scope", ("%s ('%s')" % (c["reason"], c["name"]) if two else c["reason"])
         year = row["year"] if row.get("year_fixed") else clean.parse_year(row["year"], row.get("year_rule"))
+        if row.get("unknown") == "year":
+            year = clean.UNKNOWN        # a person kept the row with year Unknown (fix F01)
         if not year:
             return "held", "year_unreadable", "Year cannot be read: '%s'" % s(row["year"])
-        if row.get("no_pay"):          # a counts sheet a person chose to expand: there is no pay to read
+        if row.get("no_pay") or row.get("unknown") == "pay":
+            # a counts sheet a person chose to expand, or a pay a person said is not known (fix F01): no pay
             pay, pay_note = None, ""
         else:
             pay, pay_note, problem = clean.parse_pay(
@@ -214,7 +223,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                     problem += (". The company cell has two companies: if this is one pay for each, give the pay "
                                 "the row keeps with the same answer (changed: keep=%s;pay=...)" % row["keep"])
                 return "held", "pay_unreadable", problem
-        part = {"row": row, "year": int(year), "pay": pay, "pay_note": pay_note, "cell": cell, "cell2": cell2,
+        part = {"row": row, "year": year if year == clean.UNKNOWN else int(year), "pay": pay, "pay_note": pay_note, "cell": cell, "cell2": cell2,
                 "keep": row.get("keep") if two else None, "wait": False}
         for c in (cell, cell2):
             gone = c and c["status"] == "review" and removed_by("offer_tag", c["name"].lower())
@@ -294,6 +303,9 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         overrides = parse_overrides(dec["value"]) if dec["decision"] == "changed" else [{}]
         if dec["decision"] == "approved" and a != "not_data_unclear":
             overrides = []
+        if dec["decision"] == "unknown":
+            # the person kept the row with this value Unknown (fix F01); another reason holds it again below
+            overrides = [{"unknown": UNKNOWN_FIELD.get(a, "")}]
         if len(overrides) > 1:
             # an answer saved before 3.0.0 split the row into several ("company=A || company=B"). One row is one
             # student (ruling P45): the row stays held until a person answers again
@@ -306,6 +318,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             new = dict(row)
             if "keep" in ov:
                 new["keep"] = ov["keep"].strip().lower()
+            if "unknown" in ov:
+                new["unknown"] = ov["unknown"]
             for k in ("year", "program", "branch", "company", "pay"):
                 if k in ov:
                     new[k] = ov[k]
@@ -328,6 +342,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             a2["held_id"] = hid
             # the row as received stays the raw value in audit and change_log; what the person typed is logged as theirs
             a2["orig"], a2["given"] = row, {k for k in ("year", "program", "branch", "company", "pay") if k in ov}
+            a2["unknown"] = ov.get("unknown")
             a2["raw"] = raw
             released.append(a2)
         if not released:
@@ -353,6 +368,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
 
     sources = {}        # year -> {source name: [parts]}
     for part in p_parts:
+        if part["year"] == clean.UNKNOWN:
+            continue                # rows a person kept with year Unknown are not a year that two sources share
         name = "%s > %s" % (part["row"]["file"], part["row"].get("src", part["row"]["sheet"]))
         sources.setdefault(part["year"], {}).setdefault(name, []).append(part)
     merge_years = {}    # year -> (decided_by, decided_on)
@@ -446,6 +463,11 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                 entry.update(decision=dec["decision"], decided_by=dec["decided_by"], decided_on=dec["decided_on"])
                 if dec["decision"] == "rejected":
                     tally("alumni", row, "excluded")
+                    continue
+                if dec["decision"] == "unknown" and reason == "batch_unreadable":
+                    # the person kept the row with graduating year Unknown (fix F01, ruling P61)
+                    new = dict(row, batch=clean.UNKNOWN, _orig=row, _given={"batch"}, _unknown="batch")
+                    live.append((new, raw, rid, dec["decided_by"]))
                     continue
                 if dec["decision"] == "changed":
                     ov = (parse_overrides(dec["value"]) or [{}])[0]
@@ -592,7 +614,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         cell2 = part["cell2"]
         cid = company_of(cell["name"], "placements", row) if cell["status"] == "ok" else None
         cid2 = company_of(cell2["name"], "placements", row) if cell2 and cell2["status"] == "ok" else None
-        if cid is None or (cell2 and cid2 is None) or part["wait"]:
+        no_company = cell["status"] == "unknown"        # kept with company Unknown (fix F01): no company ID
+        if (cid is None and not no_company) or (cell2 and cid2 is None) or part["wait"]:
             tally("placements", row, "waiting")
             for c in (cid, cid2):
                 if c:
@@ -616,11 +639,11 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         # the ID comes from the row's raw cells, so a later answer that changes how a cell is read keeps the ID.
         # The institute is hashed in but not shown. A second row with the same ID (identical cells, or a rare
         # clash of the 6 letters) gets -02, -03: the first row's ID never changes when a repeat is added
-        pid = "P-%d-%s" % (part["year"], short_hash(inst, *part["raw"], n=6).lower())
+        pid = "P-%s-%s" % (part["year"], short_hash(inst, *part["raw"], n=6).lower())
         pid_seen[pid] = pid_seen.get(pid, 0) + 1
         if pid_seen[pid] > 1:
             pid = "%s-%02d" % (pid, pid_seen[pid])
-        canon = m.company[cid]["company"]
+        canon = m.company[cid]["company"] if cid else clean.UNKNOWN
         canon2 = m.company[cid2]["company"] if cid2 else None
         # one pay for two companies: the file does not say which company pays it (ruling P45).
         # Two pays: a person chose the one the row keeps
@@ -631,7 +654,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                                          "Pay company not clear: one pay for two companies") if x)
         res.placements.append({"placement_id": pid, "graduating_year": part["year"], "degree": prog["degree"],
                                "branch": prog["branch"], "offer_type": cell["offer_type"],
-                               "company_id": cid, "company_name": canon, "sector": sector_of(cid),
+                               "company_id": cid, "company_name": canon, "sector": sector_of(cid) if cid else clean.UNKNOWN,
                                "company_id_2": cid2, "company_name_2": canon2,
                                "offer_type_2": cell2["offer_type"] if cid2 else None,
                                "pay_lpa": part["pay"], "note": note})
@@ -645,6 +668,12 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             if f in given:
                 log("placements", pid, final[f][0], orig.get(f), final[f][1], "value_given_in_sitting",
                     "A person typed '%s' in a held-row decision" % s(row[f]), action="decided", by=part["released_by"])
+        unk = part.get("unknown")
+        if unk:
+            log("placements", pid, final[unk][0], orig.get(unk), final[unk][1] if final[unk][1] is not None else clean.UNKNOWN,
+                "value_unknown_in_sitting", "The file's value is blank or cannot be read; a person kept the row with it "
+                "Unknown", action="decided", by=part["released_by"])
+            given = set(given) | {unk}
         if "year" not in given and not row.get("year_fixed") and s(row["year"]) != str(part["year"]):
             log("placements", pid, "graduating_year", row["year"], part["year"], "academic_year_to_graduating_year",
                 "The later year is the graduating year")
@@ -770,14 +799,18 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if wait:
             tally("alumni", row, "waiting")
             continue
-        year = clean.parse_year(row.get("batch"), "graduating")
+        year = clean.UNKNOWN if row.get("_unknown") == "batch" else clean.parse_year(row.get("batch"), "graduating")
         n0 = len(res.change)
         orig, given = row.get("_orig", row), row.get("_given", ())
         final = {"record_id": ("uuid", rid), "program": ("degree, branch", ("%s | %s" % (prog["degree"], prog["branch"])).strip(" |")),
                  "batch": ("graduating_year", year or ""), "company": ("company", m.company[cid]["company"] if cid else ""),
                  "designation": ("role", role)}
         for f in ("record_id", "program", "batch", "company", "designation"):
-            if f in given:
+            if f in given and row.get("_unknown") == f:
+                log("alumni", arid, final[f][0], orig.get(f), final[f][1], "value_unknown_in_sitting",
+                    "The file's value is blank or cannot be read; a person kept the row with it Unknown",
+                    action="decided", by=part["released_by"])
+            elif f in given:
                 log("alumni", arid, final[f][0], orig.get(f), final[f][1], "value_given_in_sitting",
                     "A person typed '%s' in a held-row decision" % s(row.get(f)), action="decided", by=part["released_by"])
         if prog.get("filled"):
@@ -872,7 +905,9 @@ def build_summaries(res):
                 recruiters_in.setdefault(y, set()).add(cid)
         if p["company_id_2"]:
             two_offers[y] = two_offers.get(y, 0) + 1
-    years = sorted(by_year)
+    # rows kept with year Unknown (fix F01) are out of year trends, the recruiter window and stayed vs moved.
+    # They count as placed and get their own batch_summary line
+    years = sorted(y for y in by_year if y != clean.UNKNOWN)
     latest = years[-1] if years else None
     start = years[0] if years else None
     in_window = set(range(latest - window + 1, latest + 1)) if latest else set()
@@ -885,7 +920,7 @@ def build_summaries(res):
     res.companies = []
     for cid in sorted(set(by_company) | {a["company_id"] for a in res.alumni if a["company_id"]},
                       key=lambda c: m.company[c]["company"].lower()):
-        ys = sorted(set(by_company.get(cid, [])))
+        ys = sorted(set(by_company.get(cid, [])) - {clean.UNKNOWN})
         placed = len(by_company.get(cid, []))
         if not ys:
             status = "Never"
@@ -908,18 +943,21 @@ def build_summaries(res):
                       + [b["column"] for b in bands]
                       + ["alumni_records", "alumni_at_same_year_recruiters", "stayed_share", "stayed_note"])
     res.batches = []
-    for y in years:
-        rows = by_year[y]
+    unknown_line = clean.UNKNOWN in by_year or any(a["graduating_year"] == clean.UNKNOWN for a in res.alumni)
+    for y in years + ([clean.UNKNOWN] if unknown_line else []):
+        rows = by_year.get(y, [])
         pays = [p for p in rows if p is not None]      # records from an expanded counts sheet have no pay
         counts = []
         for b in bands:
             lo = float(b["min_lpa"]) if b["min_lpa"] else float("-inf")
             hi = float(b["max_lpa"]) if b["max_lpa"] else float("inf")
             counts.append(sum(1 for p in pays if lo <= p < hi))
-        recruiters = recruiters_in[y]
+        recruiters = recruiters_in.get(y, set())
         alumni = [a for a in res.alumni if a["graduating_year"] == y and a["program_group"] == "Engineering"]
         same = sum(1 for a in alumni if a["company_id"] in recruiters)
-        if not alumni:
+        if y == clean.UNKNOWN:
+            share, note = None, "Year Unknown"
+        elif not alumni:
             share, note = None, "No Alumni Yet"
         elif len(alumni) < min_batch:
             share, note = None, "Too Few To Read"
@@ -996,7 +1034,7 @@ README = [
     ("One year in two files or sheets", "The tool stops and asks: keep both, keep one, or merge. Rows left out by that answer are in held_rows with the reason overlap_left_out. Merge: a record in two sources counts once; repeats inside one source are kept."),
     ("column_mapping", "Every column of every table read: its heading, the standard field it maps to, and how that was decided (alias, AI plus person, layout profile)."),
     ("review_queue", "Values and layout questions that need a person. Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
-    ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, an alumni batch that is not a year, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values. Rows a person removed are here too (removed_by_person), with who removed them."),
+    ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, an alumni batch that is not a year, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values. Rows a person removed are here too (removed_by_person), with who removed them. A blank or unreadable company, pay, year or batch can be kept as Unknown by a person (change_log value_unknown_in_sitting); a year kept Unknown has its own batch_summary line."),
     ("Required fields", "The upload never has a blank in these columns. Placements: graduating_year, degree, branch, offer_type, company_name. Alumni: uuid, program_group, degree, degree_level, branch, graduating_year. Unknown is a value a person chose; a blank is never written. A degree or branch the file does not give is asked once per branch (or degree), with a suggestion when the same branch has one degree everywhere else in the files."),
     ("change_log", "One line per value the tool changed. A record with no line here was clean as received. A value a person typed for a held row has the rule value_given_in_sitting: before is the raw value, after is the final value."),
     ("audit", "One line per record in the upload workbook, with its raw values as received (never a value typed in the sitting), where it came from, and every unused column."),
@@ -1116,7 +1154,7 @@ def before_after(res, per_sheet=5):
             table, rid = a["table"], a["record_id"]
             if table == "placements":
                 r = clean_p[rid]
-                after = [rid, r["graduating_year"], r["degree"], r["branch"], company(r["company_id"]), r["pay_lpa"], ""]
+                after = [rid, r["graduating_year"], r["degree"], r["branch"], company(r["company_id"]) or r["company_name"], r["pay_lpa"], ""]
             else:
                 r = clean_a[rid]
                 after = [rid, r["graduating_year"], r["degree"], r["branch"], company(r["company_id"]), "", r["role"]]

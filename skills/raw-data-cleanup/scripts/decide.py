@@ -10,7 +10,8 @@ The skill never edits the master CSV files by hand; it calls this.
 
 Decisions: approved (take the suggestion), changed (use --value), unknown (the person does not know either;
 the value is saved as Unknown), removed (every row with this value is kept out of the upload and listed in
-held_rows), rejected (a held row: keep it out). left_blank is read as unknown.
+held_rows), rejected (a held row: keep it out). left_blank is read as unknown. A held row with a blank or
+unreadable company, pay, year or batch also takes unknown: the row is kept with that value Unknown (fix F01).
 
 Who signs: a person's name. An AI may sign sector, role and seniority items only, with --reason; its answer is
 used, saved unverified (decided_by = the AI), and listed to confirm until a person approves it (verified = yes).
@@ -293,14 +294,25 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
     return value
 
 
+# held rows that a person may keep with the value Unknown (fix F01, ruling P61): a blank or broken company, pay,
+# placement year or alumni batch
+UNKNOWN_REASONS = ("company_missing", "pay_unreadable", "year_unreadable", "batch_unreadable")
+
+
 def apply_held(m, inst, held, decision, value, by):
     if decision == "removed":
         decision = "rejected"           # a held row kept out of the upload: the same as rejected
-    if decision not in ("approved", "changed", "rejected"):
-        raise DecisionError("Held rows take approved, changed or rejected")
+    if decision == "left_blank":
+        decision = "unknown"
+    if decision not in ("approved", "changed", "rejected", "unknown"):
+        raise DecisionError("Held rows take approved, changed, unknown or rejected")
     if is_ai(by) or not str(by).strip():
         raise DecisionError("Only a person may decide a held row")
     reason = held["hold_reason"]
+    if decision == "unknown" and reason not in UNKNOWN_REASONS:
+        # only a blank or broken required value can be kept as Unknown (fix F01); an ID, a conflict or a
+        # second company is never filled with Unknown
+        raise DecisionError("'unknown' is not an answer for %s. It is only for: %s" % (reason, ", ".join(UNKNOWN_REASONS)))
     if decision == "approved" and reason not in ("not_data_unclear", "out_of_scope"):
         raise DecisionError("'approved' has no meaning for %s; use changed with --value, or rejected" % reason)
     if decision == "changed":

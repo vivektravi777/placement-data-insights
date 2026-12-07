@@ -90,7 +90,8 @@ The answer is saved in `master/roles.csv` and not asked again.
 
 | Reason | The person can |
 |---|---|
-| `company_missing`, `year_unreadable` | Give the value (`changed`), or `rejected` to keep the row out |
+| `company_missing`, `year_unreadable` | Give the value (`changed`), `unknown` to keep the row with that value Unknown, or `rejected` to keep the row out |
+| Any of `company_missing`, `pay_unreadable`, `year_unreadable`, `batch_unreadable`, answered `unknown` | The row is kept and the value is `Unknown`, never a blank (change_log `value_unknown_in_sitting`). Company Unknown: counted as placed; no company ID; never in company_summary, top recruiters or untapped. Pay Unknown: left out of the median and the bands. Year Unknown: placement ID `P-Unknown-...`; one `Unknown` line in batch_summary (note `Year Unknown`); left out of year trends, the recruiter window, first / last seen year and stayed vs moved. Say this to the person before they choose it |
 | `pay_unreadable` saying "cannot be read as one number" | The cell is not a plain pay: a length of time (`1 year`), half a range (`6 -`), a stray letter (`6a`), a time (`10 a.m.`), or text with no number. Give the pay in LPA (`pay=6.5`), or reject |
 | `pay_unreadable` saying "looks like a date or a year" | A cell like `12-2023` is not a pay range. Give the pay in LPA, or reject |
 | `pay_unreadable` saying "is a range" | The person chose `hold` for ranges, or no rule is set. Give the pay in LPA, or reject |
@@ -103,7 +104,7 @@ The answer is saved in `master/roles.csv` and not asked again.
 | `not_data_unclear` | The row starts with, or its company is, a footer word ("Total", "Average"). `approved` = it is a real row; `rejected` = it is a footer or note |
 | `duplicate_id_conflict` | Reject the wrong copy, or give a copy that is another person its own ID (`record_id=...`). When one copy still has the ID, the tool releases it |
 | `record_id_missing` | Give `record_id=...`, or reject |
-| `batch_unreadable` | The alumni batch is blank or not a year (`#VALUE!`). Give `batch=2021`, or `removed`. Several rows at once: `--id H-1,H-2` |
+| `batch_unreadable` | The alumni batch is blank or not a year (`#VALUE!`). Give `batch=2021`, `unknown` (graduating year Unknown), or `removed`. Several rows at once: `--id H-1,H-2` |
 | `removed_by_person` | Not pending. The person removed every row with that value. To bring the rows back, undo that answer |
 | `overlap_left_out` | Not pending. The row was left out by the person's answer to a `year_overlap` item. To bring it back, undo that answer and decide again |
 

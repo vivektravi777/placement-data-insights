@@ -2273,6 +2273,56 @@ class ValueAnswers(Base):
         self.assertEqual(sorted((a["uuid"], a["graduating_year"]) for a in res.alumni), [("u-1", 2021), ("u-3", 2020)])
         self.assertTrue(self.balance_ok(res))
 
+    def test_an_unreadable_batch_can_be_kept_as_unknown(self):
+        # fix F01 (ruling P61): a blank or broken batch is kept as Unknown, never as a blank
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  "u-1,B.Tech Civil Engineering,#VALUE!,Northwind Systems,Software Engineer\n"
+                                                  "u-2,B.Tech Civil Engineering,2020,Northwind Systems,Software Engineer\n")])
+        h = res.pending_held[0]
+        decide.record(self.run_dir, [h["held_id"]], "unknown", None, "Asha", kind="held")
+        res = self.again()
+        self.assertEqual(sorted((a["uuid"], str(a["graduating_year"])) for a in res.alumni), [("u-1", "Unknown"), ("u-2", "2020")])
+        line = [c for c in res.change if c["rule"] == "value_unknown_in_sitting"]
+        self.assertEqual((len(line), line[0]["record_id"]), (1, "u-1"))
+        self.assertEqual([b["graduating_year"] for b in res.batches][-1], "Unknown")
+        self.assertEqual(pipeline.blank_required(res), [])
+        self.assertTrue(self.balance_ok(res))
+
+    def test_unknown_is_refused_for_an_id_or_a_conflict(self):
+        res = self.start([], [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                                  ",B.Tech Civil Engineering,2020,Northwind Systems,Software Engineer\n")])
+        with self.assertRaises(decide.DecisionError):
+            decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "unknown", None, "Asha", kind="held")
+
+    def test_a_placement_kept_with_company_year_or_pay_unknown(self):
+        head = "Year,Program,Branch,Company,Package (LPA)\n"
+        res = self.start([self.write("p.csv", head + "2022-23,B.Tech,Civil Engineering,NA,6\n"
+                                                   "abc,B.Tech,Civil Engineering,Northwind Systems,7\n"
+                                                   "2022-23,B.Tech,Civil Engineering,Northwind Systems,6a\n"
+                                                   "2021-22,B.Tech,Civil Engineering,Northwind Systems,5\n")])
+        reasons = sorted(h["hold_reason"] for h in res.pending_held)
+        self.assertEqual(reasons, ["company_missing", "pay_unreadable", "year_unreadable"])
+        with self.assertRaises(decide.DecisionError):         # an AI never decides a held row
+            decide.record(self.run_dir, [res.pending_held[0]["held_id"]], "unknown", None, "Claude (AI)", kind="held")
+        decide.record(self.run_dir, [h["held_id"] for h in res.pending_held], "unknown", None, "Asha", kind="held")
+        res = self.again()
+        got = sorted((str(p["graduating_year"]), p["company_name"], p["company_id"] is None, str(p["pay_lpa"]))
+                     for p in res.placements)
+        self.assertEqual(got, [("2022", "Northwind Systems", False, "5"), ("2023", "Northwind Systems", False, "None"),
+                               ("2023", "Unknown", True, "6"), ("Unknown", "Northwind Systems", False, "7")])
+        self.assertTrue(any(p["placement_id"].startswith("P-Unknown-") for p in res.placements))
+        # company Unknown: placed, never a recruiter; year Unknown: its own batch line, out of the year trend
+        self.assertEqual([c["company_name"] for c in res.companies], ["Northwind Systems"])
+        self.assertEqual(res.companies[0]["students_placed_total"], 3)
+        self.assertEqual((res.companies[0]["first_seen_year"], res.companies[0]["last_seen_year"]), (2022, 2023))
+        lines = {b["graduating_year"]: b for b in res.batches}
+        self.assertEqual((lines[2023]["students_placed"], lines[2023]["recruiters"], lines[2023]["pay_median"]), (2, 1, 6))
+        self.assertEqual((lines["Unknown"]["students_placed"], lines["Unknown"]["stayed_note"]), (1, "Year Unknown"))
+        self.assertEqual(res.year_range, (2022, 2023))
+        self.assertEqual(len([c for c in res.change if c["rule"] == "value_unknown_in_sitting"]), 3)
+        self.assertEqual(pipeline.blank_required(res), [])
+        self.assertTrue(self.balance_ok(res))
+
     def test_pass2_never_writes_a_blank_required_field(self):
         res = pipeline.Result()
         res.placements = [{"placement_id": "P-2023-aaaaaa", "graduating_year": 2023, "degree": "", "branch": "Civil Engineering",

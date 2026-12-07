@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.3.4 (history in `CHANGELOG.md`).
+Version 3.4.0 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -217,7 +217,7 @@ confirm list.
 |---|---|---|
 | `approved` | Take the tool's suggestion. Refused when the item has no suggestion | No |
 | `changed` | Use the person's answer | Yes |
-| `unknown` | The person does not know either. Saved as `Unknown`, never a blank. For `branch`, `degree`, `offer_tag`, `sector`, `role`, `seniority`, `missing_degree`, `missing_branch`. Never for a year | No |
+| `unknown` | The person does not know either. Saved as `Unknown`, never a blank. For `branch`, `degree`, `offer_tag`, `sector`, `role`, `seniority`, `missing_degree`, `missing_branch`, and for a held row whose company, pay, placement year or alumni batch is blank or unreadable (`company_missing`, `pay_unreadable`, `year_unreadable`, `batch_unreadable`). Never for a record ID, a conflict or two companies in one cell. Never for `year_missing` (a whole sheet with no year: give the year or remove) | No |
 | `removed` | Keep every row with this value out of the upload. For `branch`, `degree`, `offer_tag`, `year_missing`, `missing_degree`, `missing_branch` only: a sector or role never removes a record. Held row: the same as `rejected` | No |
 | `rejected` | `company`: a different, new company. Held row: keep the row out | No |
 

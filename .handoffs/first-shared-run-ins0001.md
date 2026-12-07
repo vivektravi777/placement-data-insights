@@ -1,66 +1,86 @@
 # Handoff: first shared run, institute INS0001
 
 Status: OPEN
-Written: 2026-12-07
+Written: 2026-12-07, updated 2026-12-08
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Real paths, run folder and names: `private/jcet_run_paths.md` (git-ignored). This file is masked.
 
 ## 1. Goal
 
-Finish the first shared `/raw-data-cleanup` run on the institute's real files: build F01 so the 25 held
-alumni rows can be kept as `Unknown`, rerun pass 1 on the same run folder, run pass 2, report, commit master.
+Build skill-fixer F04 (one company split under its initials, an older name or spaced initials), merge the
+3 split pairs of run INS0001 through the tool, show Vivek the company-combining report, rerun pass 1 and
+pass 2, report, commit master.
 
 ## 2. His rulings this thread (his words)
 
-- Intake: name "Vivek"; institute name as given (now INS0001); the .csv is alumni, the .xlsx (5 sheets) placements; earlier private master: "Don't use it" (no `--suggest-from`).
-- UUID column: "same name uuid = one alumnus" -> `record_id`. Pay on 2020-21 to 2023-24: `lpa`.
-- 25 alumni rows with batch `#VALUE!`: "Keep Nill", then "the batch Coolum keep "Nill"". Tool cannot (year required). Logged as tool suggestion S-1; same as skill-fixer F01 (agreed there: nil = `Unknown`).
-- Two-company cell (2021-22 row 65): "keep=both". Duplicate UUID: reject the copy with the broken batch.
-- Branch codes: EE = "Electrical Engineering"; ECE = "Electronics & Communication" (against Claude's note that later years use Electronics and Telecommunication). MCA rows in the B.Tech file: "Remove the 2 rows". Other branch / degree proposals: "Approve all".
-- Brackets: approve all (short_form / part_of_name / placement_with_note); staffing agency: "Name outside bracket"; one messy cell: "Placement at" the first company.
-- Company checks: approve 248 same, reject 23 different, 3 pointed to the right company. Group companies: "Mix" = roll up internal units / labs / captive centres (22); keep separately listed or distinct businesses apart (11).
-- Sector / role / seniority (3,330 items): "C. Split" = he reviews items with 5 or more rows (298); Claude signs the long tail (3,032, under 5 rows) as Claude, unverified, on the round-6 confirm list.
-- Big items: all 22 groups approved, one sector changed by him. Manager-type titles with no function: "Management". Engineer-type titles with no function (Engineer, Senior / Lead / Associate Engineer, GET, Intern): "Unknown".
-- Finish: "A. Apply S-1, fresh thread". -> Build it as F01 (below), not the narrower S-1.
+- Earlier rulings of this run (intake, EE / ECE, brackets, group companies "Mix", "C. Split", D84 to D86):
+  see the previous version of this file in git history and `docs/prompts.md` P65.
+- Fixer list: "Closed + add F04". The list is F01 to F04; after these, the skill is frozen (P60).
+- F04 detection: "C. Rules + AI review". Renamed / merged firm: "Roll up to current name".
+  Repair: "Merge answer in tool". Final name of a merged company: "Full company name".
+- Report: "which all companies did you merge? What is the final company name? Give a report also at the
+  end for my review, so I can just validate how you combined the company names in a table format. If
+  anything is wrong, I can correct it." Scope: "All combining this run" (spellings approved as the same,
+  group roll-ups, F04 merges). Merges go to master (D68) only through answers he can correct.
+- Order: "F01, run, then F04" (after he asked "did we devated from that task or not?").
+- Held rows: only a person signs. He ran the 25-row `unknown` command himself (P67).
+- Released rows: `PGDM Full Time` branch Unknown; `PGDM` no branch Unknown; `Adhani Groups` = "New company"
+  (not the Adani group); `worley india` = same as Worley.
 
 ## 3. Done
 
-- [x] Step 0 git pull (up to date); step 1 intake; institute created INS0001.
-- [x] Pass 1; rounds 1 to 5 of the sitting all answered. Last pass 1: placements 4,002 of 4,004 out (2 removed by him), every sheet `OK`; alumni 2,129 out, 1 rejected, 25 held.
-- [x] AI proposals saved for all 3,330 value items (`propose`, 0 refused); 3,032 signed by Claude with reason; 298 decided by Vivek.
-- [x] Tool suggestions in the run: S-1 (Nill batch; = F01), S-2 (companies split under short form or renamed firm, e.g. an IT major under its initials and its full name).
+- [x] F01 built: skill 3.4.0, D87, CHANGELOG, SKILL.md, `references/answers.md`, `docs/design.md`; 183 tests pass
+      (run on the committed master via `skills/raw-data-cleanup-workspace/step-15/run_tests.py`); demo outputs
+      unchanged except held-row help text. `docs/skill-fixer.md` F01 = FIXED.
+- [x] F04 logged in `docs/skill-fixer.md` (FIX AGREED, 6 points + 5a); real pairs in `private/skill-fixer-evidence.md`.
+- [x] Pass 1 rerun; 25 rows answered unknown by Vivek; 32 new items (4 by Vivek, 29 signed by Claude, D85); Pending 0.
+- [x] Pass 2: placements 4,002 / 4,004 out, alumni 2,154 / 2,155 out, every line OK. batch_summary has an
+      `Unknown` line (25 alumni). AI answers to confirm: 3,061.
+- [x] Run suggestions: S-1 `applied` (as F01); S-2 `open`, noted as F04.
+- [x] Committed (two commits, not pushed): F01 tool change; master + logs + this file.
 
 ## 4. Next (in order)
 
-1. Read `docs/skill-fixer.md`. His P60 ruling: fixes start after the run and the issue list are complete, then the skill is frozen. Ask him whether the list is complete, and whether to add S-2 as F04 (that file is owned by the skill-fixer thread; it was uncommitted when this was written).
-2. Build F01 exactly as agreed there (via skill-creator, D78; CHANGELOG line; tests run and reported). Also F02 / F03 only if he says so; F03 is data first.
-3. Rerun pass 1 on the same run folder (`--run`, path in the private file). Answer the 25 held rows with `unknown` (his "Nill"), `--by "Vivek"`.
-4. At `Pending : 0`, ask him, then pass 2. Report per SKILL.md step 5 (row balance, refused/skipped = none so far, before_after, learned, round 6 count 3,032 + run_summary warnings and unconfirmed new companies).
-5. Step 6: mark S-1 applied (as F01) and S-2 per his answer, via `pipeline.py suggest --status`.
-6. Step 7: show `git status --short skills/raw-data-cleanup/master/`, remind that names stay in git history, commit master only on his yes.
+1. Build F04 via skill-creator (D78), one CHANGELOG line, tests via `step-15/run_tests.py` style harness
+   (the live master holds real data; tests must use the committed-before-run master, see Do NOT assume).
+   Parts: initials + starts/ends-with checks in `CompanyResolver.resolve` (`scripts/clean.py` about line 280,
+   ask only, never merge); AI pair review after pass 1 (proposals, person decides); a "same company" answer
+   that merges two companies already in master (aliases repointed, duplicate row removed, logged); the
+   merge report table (raw spelling, final company, rows, why, decided by).
+2. Rerun pass 1 on the same run folder. Vivek answers the 3 pairs and any AI-proposed pairs.
+3. Produce the company-combining report for all combining in this run (`private/`, real names). He validates;
+   corrections go through the same answers.
+4. Pass 2 again (on his OK), report (SKILL.md step 5). Mark S-2 applied.
+5. Commit master on his yes.
 
 ## 5. Files touched
 
 | File | Committed? |
 |---|---|
-| `skills/raw-data-cleanup/master/*.csv` (12 lists: this run's answers, D68) | No. Step 7, on his yes |
-| `docs/prompts.md` (P65 added; P60 to P64 are the skill-fixer thread's, also uncommitted) | No |
-| `docs/decisions.md` (D84 to D86) | No |
-| `.handoffs/first-shared-run-ins0001.md` (this file) | No |
-| `private/jcet_run_paths.md`, `private/jcet_company_review.md`, `private/jcet_value_review.md` | Ignored |
-| Run folder + ops log next to the input files | Never committed |
+| `skills/raw-data-cleanup/scripts/pipeline.py`, `decide.py`, `SKILL.md`, `CHANGELOG.md`, `references/answers.md`, `tests/test_tool.py` | Yes (commit 1, F01) |
+| `docs/skill-fixer.md`, `docs/design.md` | Yes (commit 1) |
+| `skills/raw-data-cleanup/master/*.csv` (12 lists), `docs/prompts.md` (P66, P67), `docs/decisions.md` (D87), this file | Yes (commit 2) |
+| `private/skill-fixer-evidence.md` (F04 added), `private/jcet_run_paths.md` | Ignored |
+| `skills/raw-data-cleanup-workspace/step-15/` (snapshot, test harness, demo compare) | Ignored |
+| Run folder, upload and ops log next to the input files | Never committed |
 
 ## 6. Open questions for him
 
-- Is the skill-fixer list complete, so fixes can start? Add S-2 as F04?
-- F01 check from the fixer log: does the platform import accept text `Unknown` in a year column?
-- Round 6: who in ops confirms the 3,032 Claude-signed values, and when?
+- Does Univariety's upload import accept text `Unknown` in a year column? (F01 assumes yes.)
+- Round 6: who in ops confirms the 3,061 Claude-signed values, and when?
+- Program group source (F03 open question): degree or branch? Ask at the F03 data step.
+- F02 and F03 are FIX AGREED, not built. When?
 
 ## 7. Do NOT assume
 
-- S-1 in the run's `suggestions` sheet asks for the word "Nill"; the agreed fix (F01) uses `Unknown`. Build F01.
-- The 3,032 Claude-signed values are used in the upload but are unverified; never describe them as checked.
-- EE / ECE meanings are his ruling for this institute only (saved per institute), not a master rule.
-- `pending.json` only refreshes when pass 1 reruns; read it after a rerun, not after `decide.py`.
-- The skill-fixer thread may be editing `docs/skill-fixer.md`, `docs/prompts.md` and `docs/decisions.md`; P and D numbers may clash. Check before adding.
-- The research agents' raw files live in the session scratchpad and may be gone; the answers themselves are saved in the run.
+- The upload in the output folder is NOT final: TCS / LTI / JP Morgan are each still split in two.
+- `python -m unittest` from the repo root now gives 7 failures and 1 error: the tests copy the live master, which holds this
+  run's real data. Use the step-15 harness (committed master from before the run) until the tests stop
+  copying the live master. That fix is a candidate suggestion, not agreed.
+- `decide.py held --decision unknown` prints `SAVED ... -> (blank)`: the decision is right (value Unknown in
+  the upload), only the message misleads. Not fixed, not agreed.
+- Claude must never sign a held row or any non sector / role / seniority item as a person; give him the command.
+- 8 sectors Claude left Unknown because the name alone could not be verified (e.g. a "RAP Group"): unverified, on round 6.
+- `Adhani Groups` is its own company by his ruling, sector Unknown; do not merge it into the Adani group in F04.
+- The 3,061 Claude-signed values are used in the upload but unverified; never call them checked.
+- `.agents/` and `AGENTS.md` are untracked and not from this thread; leave them out of commits.

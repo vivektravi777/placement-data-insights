@@ -1053,3 +1053,25 @@ Other popups: "Don't use it" (earlier private master); EE "Electrical Engineerin
 group companies "Mix (Recommended)"; value items "C. Split (Recommended)"; engineer-type titles "Unknown (Recommended)"; manager-type "Management (Recommended)";
 EQ-type sector correction "All, EQ = Software Prod (Rec.)"; all other groups "Approve all"; finish "A. Apply S-1, fresh thread (Rec.)".
 Handoff: `.handoffs/first-shared-run-ins0001.md`.
+
+## P66 - 2026-12-07 - Resume first shared run; skill fixer F04
+
+```text
+continue the handoff first-shared-run-ins0001
+```
+
+Popups: fixer list "Closed + add F04 (Recommended)"; detection "C. Rules + AI review (Recommended)"; renamed firm "Roll up to current name (Recommended)"; repair "Merge answer in tool (Recommended)"; build now "F01 + F04 (Recommended)", with his note: "and to do one more thing: which all companies did you merge? What is the final company name? Give a report also at the end for my review, so I can just validate how you combined the company names in a table format. If anything is wrong, I can correct it. Then these data will be going to that master, right? Tell me that." Logged as F04 (FIX AGREED).
+Second popups: report "All combining this run (Recommended)"; final name "Full company name (Recommended)"; "Yes, build now (Recommended)".
+Sequence popup: "F01, run, then F04 (Recommended)" (after his question: "we where doing the data cleaning task , did we devated from that task or not?").
+
+## P67 - 2026-12-08 - Why Claude cannot sign held rows; 25 rows answered
+
+```text
+] It's not clear for me. Tell me with an example why you have to stop, why you can't run.
+```
+
+```text
+Done, I ran it
+```
+
+He ran `decide.py held ... --decision unknown --by "Vivek"` for the 25 batch rows himself (Claude's command was refused for signing as him). Released rows raised 32 items. Popups: "PGDM Full Time" branch "Unknown (Recommended)"; PGDM no branch "Unknown (Recommended)"; `Adhani Groups` vs Adani group "New company"; `worley india` vs Worley "Same company (Recommended)". 29 one-row sector / role / seniority items signed by Claude, unverified (D85). Pending 0.

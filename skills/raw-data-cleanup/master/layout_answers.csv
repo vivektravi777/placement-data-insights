@@ -1,1 +1,30 @@
 institute_id,question_key,question,answer,decided_by,decided_on
+INS0001,82F370F8,pay unit,lpa,Vivek,2026-12-07
+INS0001,881757C3,pay unit,lpa,Vivek,2026-12-07
+INS0001,7F8E24AB,pay unit,lpa,Vivek,2026-12-07
+INS0001,missing_degree:industrial engineering,degree for branch 'Industrial Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:automobile engineering,degree for branch 'Automobile Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:chemical engineering,degree for branch 'Chemical Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:information technology,degree for branch 'Information Technology',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:computer science and engineering,degree for branch 'Computer Science and Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:mechanical engineering,degree for branch 'Mechanical Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:production engineering,degree for branch 'Production Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:civil engineering,degree for branch 'Civil Engineering',B.Tech,Vivek,2026-12-07
+INS0001,remove:branch:mca,remove every row with this branch,remove,Vivek,2026-12-07
+INS0001,missing_branch:b des,branch for degree 'B.Des',Unknown,Vivek,2026-12-07
+INS0001,missing_branch:mba,branch for degree 'MBA',Unknown,Vivek,2026-12-07
+INS0001,missing_branch:bba,branch for degree 'BBA',Unknown,Vivek,2026-12-07
+INS0001,missing_branch:m des,branch for degree 'M.Des',Unknown,Vivek,2026-12-07
+INS0001,missing_degree:electronics and telecommunication engineering,degree for branch 'Electronics and Telecommunication Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:instrumentation and control engineering,degree for branch 'Instrumentation and Control Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:artificial intelligence and data science,degree for branch 'Artificial Intelligence and Data Science',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:artificial intelligence,degree for branch 'Artificial Intelligence',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:artificial intelligence and machine learning,degree for branch 'Artificial Intelligence and Machine Learning',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:data science,degree for branch 'Data Science',B.Tech,Vivek,2026-12-07
+INS0001,missing_degree:electronics engineering,degree for branch 'Electronics Engineering',B.Tech,Vivek,2026-12-07
+INS0001,missing_branch:mca,branch for degree 'MCA',Computer Applications,Vivek,2026-12-07
+INS0001,missing_branch:mmm,branch for degree 'MMM',Marketing Management,Vivek,2026-12-07
+INS0001,missing_branch:d pharm,branch for degree 'D.Pharm',Pharmacy,Vivek,2026-12-07
+INS0001,missing_branch:llb,branch for degree 'LLB',Law,Vivek,2026-12-07
+INS0001,missing_branch:b f tech,branch for degree 'B.F.Tech',Fashion Technology,Vivek,2026-12-07
+INS0001,missing_branch:pgdm,branch for degree 'PGDM',Unknown,Vivek,2026-12-08

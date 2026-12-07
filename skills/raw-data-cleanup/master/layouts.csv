@@ -1,1 +1,6 @@
 layout_id,institute_id,table,header_signature,sheet_pattern,header_rows,mapping,year_source,pay_unit,pay_range_rule,shape,confirmed_by,confirmed_on
+L-FA00AC,INS0001,placements,B57D7C27,####-##,1,branch=branch; placed in company=company; pay package in lpa=pay,sheet_name,lpa,,long,sitting,2026-12-07
+L-B55DFB,INS0001,placements,27AA5CFD,####-##,1,program=program; department=branch; placed company=company; package=pay,sheet_name,lpa,,long,sitting,2026-12-07
+L-E04330,INS0001,placements,CF0F02CE,####-##,1,branch=branch; name of company=company; package=pay,sheet_name,lpa,,long,sitting,2026-12-07
+L-679863,INS0001,placements,C37D7EB1,####-##,1,program=program; name of company=company; pay package=pay,sheet_name,lpa,,long,sitting,2026-12-07
+L-FB0B17,INS0001,alumni,1B1F0DAB,Task_A_Alumni_Data (#),1,uuid=record_id; program name=program; batch=batch; current company=company; current designation=designation,,,,long,sitting,2026-12-07

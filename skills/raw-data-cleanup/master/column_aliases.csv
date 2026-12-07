@@ -66,3 +66,4 @@ alumni,designation,title,,seed,2026-12-06
 alumni,designation,role,,seed,2026-12-06
 alumni,designation,position,,seed,2026-12-06
 alumni,designation,current role,,seed,2026-12-06
+alumni,record_id,uuid,INS0001,Vivek,2026-12-07

@@ -1102,5 +1102,61 @@ done
 you do this run your self
 ```
 
-Claude did not sign the pair answers as Vivek (his ruling: only a person signs non sector / role / seniority items). His script run: command 1 saved 9 merges; command 2 (CITI kept as Citigroup) refused by a bug, nothing saved. Popup: "A. Fix it, 3.5.1 (Recommended)". Fix: the spelling lookup follows moved spellings during a merge; new test fails on 3.5.0, 192 tests pass.
+Claude did not sign the pair answers as Vivek (his ruling: only a person signs non sector / role / seniority items). His script run: command 1 saved 9 merges; command 2 (one company kept under its parent's name) refused by a bug, nothing saved. Popup: "A. Fix it, 3.5.1 (Recommended)". Fix: the spelling lookup follows moved spellings during a merge; new test fails on 3.5.0, 192 tests pass.
 
+
+```text
+you run the script
+```
+
+Claude ran `private/f04_decide_ins0001.ps1` (commands 2-7, signed Vivek) on his explicit instruction; every answer in it was his popup choice. 38 saved, all 49 pairs answered.
+
+## P71 - 2026-12-08 - Change the signing rule
+
+```text
+chnage the rule
+```
+
+Popup: "A. Claude runs my answers". D89; SKILL.md 3.5.2 (docs only); CLAUDE.md and handoff ruling updated.
+
+## P72 - 2026-12-08 - Status; dummy company names in the raw data
+
+```text
+Before going further, I just want to know what is the current status of this assignment and this tool. I was running a test with my real raw data and converting into that proper structure. So that was the process I started. Now what we are trying to do, like what is the current stage of progress? What all things need to do yet? What all things till I've done and what is the current ongoing process? What is the next steps? Just tell me in simple words to understand.
+```
+
+```text
+So in this dummy data, there are some sample or dummy company names also there. Some that may not be real companies. So because the data is not completely accurate as because of assignment, so that need to be keep in mind in this particular raw data.
+```
+
+Noted in the handoff (Do NOT assume) and memory: research only verifiable real firms.
+
+## P73 - 2026-12-08 - Research real firms; AI pairs answered
+
+```text
+Research real firms
+```
+
+Claude proposed 37 pairs of real, verifiable firms through `pipeline.py pairs` (made-up names left out; list with real names in `private/f04_ai_pairs_ins0001.md`). Found: the old company check compared a look-alike only with the commonest name, so some same-firm spellings were never compared with each other. Popups: group 1 "Merge all 19 (Recommended)"; group 2 "Roll up all 13 (Recommended)"; group 3 "Roll up all 3 (Recommended)"; [Company R] "Different (Recommended)". Claude ran the answers signed Vivek on his order (D89). The first batch stopped at one rename (the name belonged to a third company not yet merged; nothing saved but [Company R]); rerun with those pairs swapped: 36 saved.
+
+[Company C1] vs [Company C2] (new look-alike after the [Company C2] rename): "Different (Recommended)", run by Claude on his order.
+
+**P74** (2026-12-08)
+
+```text
+Run pass 2
+```
+
+Claude ran pass 2 on run INS0001-20261207T1904 (on his order): every row balance line OK (placements 4,004 in, 4,002 out, 2 kept out; alumni 2,155 in, 2,154 out, 1 kept out), 1,656 companies, 0 refused. Company combining report: 357 spellings over 1,178 rows (343 decided by Vivek, 14 by the master), copy with real names in `private/company_combining_ins0001.md`. Run suggestion S-2 marked applied (built as F04).
+
+**P75** (2026-12-08)
+
+```text
+Keep the parent roll-ups as they are, like [Company A] and [Company B], and log as an assumption that companies are counted at parent level, with a unit-level split left as a future master-rule change. Also log the takeover mappings, like [Company C] into [Company D], as an assumption. Clean every final company name to one Title Case style with no Pvt Ltd or stray punctuation, and fix typos like [misspelt Company E]. Keep [Company F] separate from [Company G], map [Company H] to [Company H] Limited, then commit the master
+```
+
+(Company names masked; real ones in the session transcript.) Logged D90 (parent level) and D91 (takeovers) as assumptions; run suggestion S-4 for a future unit-level split. [Company F] was already separate and [Company H] already mapped, so neither needed a change. Claude found real company names in the prompt log and CHANGELOG and masked them in the working tree (two are in commit 9af057b's history). Name cleanup proposed as a list for his check before it is applied: `private/name_cleanup_ins0001.md`.
+
+**P76** (2026-12-08)
+
+Popup: "Apply all 373". Claude applied the renames signed Vivek on his order (D89; master backed up first), reran pass 2 (every balance line OK; placements 4,002, alumni 2,154, companies 1,656) and the tests (192 OK). D92 logged. Left for later: 6 non-company names (section D of the list), one possible duplicate (section E), and one name the style missed (two capital words kept as acronyms).

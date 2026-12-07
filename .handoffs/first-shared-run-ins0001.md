@@ -1,7 +1,7 @@
 # Handoff: first shared run, institute INS0001
 
 Status: OPEN
-Written: 2026-12-07, updated 2026-12-08 (F04 built)
+Written: 2026-12-07, updated 2026-12-08 (F04 built; pairs merged; names cleaned; master committed)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Real paths, run folder and names: `private/jcet_run_paths.md` (git-ignored). This file is masked.
 
@@ -27,6 +27,11 @@ pass 2, report, commit master.
 - Released rows: `PGDM Full Time` branch Unknown; `PGDM` no branch Unknown; `Adhani Groups` = "New company"
   (not the Adani group); `worley india` = same as Worley.
 
+- P75 (his words, masked): "Keep the parent roll-ups as they are ... log as an assumption that companies are counted at
+  parent level, with a unit-level split left as a future master-rule change. Also log the takeover mappings ... as an
+  assumption. Clean every final company name to one Title Case style with no Pvt Ltd or stray punctuation, and fix typos
+  ... then commit the master". Rename list: "Apply all 373". (D90, D91, D92.)
+
 ## 3. Done
 
 - [x] F01 built: skill 3.4.0, D87, CHANGELOG, SKILL.md, `references/answers.md`, `docs/design.md`; 183 tests pass
@@ -42,14 +47,22 @@ pass 2, report, commit master.
       (AI pairs), merge / different answers with undo, ops log sheet `company_combining`. 191 tests pass (step-16 harness);
       demo uploads unchanged; skill-creator eval step-16 iteration-1: new 10/10, old 7/10. Committed.
 
+- [x] Pass 1 rerun with F04: 49 rule pairs + 37 AI pairs answered by Vivek (D89: Claude ran his answers); bug fixed as
+      3.5.1 (committed with the first 11 answers). S-3 logged (look-alike noise).
+- [x] Pass 2: every line OK; placements 4,002, alumni 2,154, companies 1,656. Combining report
+      `private/company_combining_ins0001.md` (357 lines). S-2 `applied`.
+- [x] D90 parent-level and D91 takeover assumptions logged; run suggestion S-4 (future unit-level split).
+- [x] 373 master names cleaned (D92), list approved by Vivek; pass 2 rerun (OK); 192 tests OK. Master committed.
+- [x] Real names found in `docs/prompts.md` and CHANGELOG masked (two were already in commit 9af057b's history).
+
 ## 4. Next (in order)
 
-1. (Done: F04 built and committed.)
-2. Vivek calls the skill to rerun pass 1 on the same run folder. Vivek answers the 3 pairs and any AI-proposed pairs.
-3. Produce the company-combining report from the ops log sheet `company_combining`, Markdown copy in `private/` (real names). He validates;
-   corrections go through the same answers.
-4. Pass 2 again (on his OK), report (SKILL.md step 5). Mark S-2 applied.
-5. Commit master on his yes.
+1. Section D of `private/name_cleanup_ins0001.md`: 6 company values that are not employer names (Unknown, or the firm
+   inside the text?). His answer per item.
+2. Section E: one possible duplicate pair (one letter apart) - a pair answer if he wants it asked.
+3. One name the style rule missed (a word in capitals kept as an acronym) - his OK to rename.
+4. Round 6: confirm the AI-signed values (3,026), or decide who in ops does it.
+5. S-3 (noisy pair checks), F02, F03; then the dashboard (part 3).
 
 ## 5. Files touched
 
@@ -77,8 +90,11 @@ pass 2, report, commit master.
   copying the live master. That fix is a candidate suggestion, not agreed.
 - `decide.py held --decision unknown` prints `SAVED ... -> (blank)`: the decision is right (value Unknown in
   the upload), only the message misleads. Not fixed, not agreed.
-- Claude must never sign a held row or any non sector / role / seniority item as a person; give him the command.
+- Claude never signs its OWN answer as a person. Since D89 (P71) Claude may run decide.py signed "Vivek" for answers
+  Vivek chose himself (popup or his words), on his instruction, logged as run on his order.
 - 8 sectors Claude left Unknown because the name alone could not be verified (e.g. a "RAP Group"): unverified, on round 6.
 - `Adhani Groups` is its own company by his ruling, sector Unknown; do not merge it into the Adani group in F04.
 - The 3,061 Claude-signed values are used in the upload but unverified; never call them checked.
+- The raw data mixes real and made-up company names (Vivek, P72: assignment data, not fully accurate). Never propose a
+  sector, rename or merger for a name that cannot be verified as a real firm; mark it "could not verify".
 - `.agents/` and `AGENTS.md` are untracked and not from this thread; leave them out of commits.

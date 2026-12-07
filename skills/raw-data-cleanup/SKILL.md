@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.5.1 (history in `CHANGELOG.md`).
+Version 3.5.2 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -31,9 +31,15 @@ example `python "<skill>/scripts/pipeline.py" ...`. Commands work from any folde
   can trace, so the log must always show who really chose each value.
 - **The one thing you may sign:** when the person asks you to answer the remaining `sector`,
   `role` or `seniority` items yourself, you sign those (and only those) under your own name,
-  with a reason. Never sign under the person's name. Your answer is used in the upload but
-  saved as not verified, and it comes back on the confirm list until a person approves it.
-  A value a person approves is verified and never asked again.
+  with a reason. Never sign your own answer under the person's name. Your answer is used in the
+  upload but saved as not verified, and it comes back on the confirm list until a person
+  approves it. A value a person approves is verified and never asked again.
+- **Typing the person's own answers:** when the person has chosen an answer in this
+  conversation (a popup choice or their own words) and tells you to record it, you may run
+  `decide.py` with `--by "<their name>"` for exactly that answer. Show the commands first, run
+  them only on their instruction, and say in the sitting notes that you ran them on their
+  order. The answer is theirs; only the typing is yours. Anything they did not choose
+  themselves is never signed with their name.
 - **A new company is confirmed by its sector answer.** Pass 1 saves every new company name to
   `master/companies.csv` before anyone sees it, with the note "Added by pass 1; confirmed when
   a person answers its sector". A person's sector answer verifies the company and clears the

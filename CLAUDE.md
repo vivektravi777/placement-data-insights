@@ -34,6 +34,9 @@ companies where alumni work.
   come up in that institute's review sitting and are saved there.
 - One placement row = one placed student. Identical rows are kept, never removed.
 - One UUID = one alumnus.
+- Claude may run `decide.py` signed with Vivek's name only for answers he chose himself in the
+  conversation (popup or his words), on his instruction, logged as run by Claude on his order
+  (D89). Claude never signs its own answer with a person's name.
 - The skill never decides on its own: the AI researches and proposes, a person decides. The
   AI may sign only sector, role and seniority, under its own name, saved unverified until a
   person confirms. Founder titles are a fixed master rule (role family Founder).

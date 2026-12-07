@@ -20,7 +20,7 @@ import clean            # noqa: E402
 import decide           # noqa: E402
 import make_samples     # noqa: E402
 import pipeline         # noqa: E402
-from master import Master   # noqa: E402
+from master import Master, AUTO_ADDED_NOTE   # noqa: E402
 from xlsx_io import read_xlsx   # noqa: E402
 
 SAMPLES = os.path.join(ROOT, "samples")
@@ -2569,10 +2569,10 @@ class AiSuggestions(Base):
         shutil.copytree(self.master, old)
         om = Master(old)
         cid = om.add_company("Northwind Systems")
-        om.company[cid].update(sector="IT Services", sector_decided="yes", decided_by="Kumar")
+        om.company[cid].update(sector="IT Services", sector_decided="yes", decided_by="Ops Person")
         om.flush_companies()
         om.upsert("roles", {"alias": "growth wrangler"}, {"alias": "growth wrangler", "role": "Growth Wrangler",
-                                                          "role_family": "Marketing", "decided_by": "Kumar"})
+                                                          "role_family": "Marketing", "decided_by": "Ops Person"})
         om.upsert("seniority_rules", {"kind": "title", "text": "growth wrangler"},
                   {"kind": "title", "text": "growth wrangler", "level": "Mid"})
         self.minute += 1
@@ -2705,6 +2705,36 @@ class TrailingRows(Base):
         res = self.start([path])
         k = self.counts(res, "t_2022-23.csv")
         self.assertEqual((k["Blank rows"], k["Trailing empty rows"], k["Data rows"]), (0, 2, 1))
+
+
+class AutoAddedCompanies(Base):
+    """Verify finding #1 (ruling P58): a company pass 1 saves before a person sees it carries a note and is counted in
+    run_summary; a person's sector answer confirms it and clears the note."""
+    ALUMNI = "Alumni ID,Program,Batch,Company,Designation\nid-1,MBA,2020,Northwind Systems,Senior Analyst\n"
+
+    def row(self):
+        return [c for c in Master(self.master).t["companies"] if c["company"] == "Northwind Systems"][0]
+
+    def count(self):
+        return [r[3] for r in sheet_grid(self.ops, "run_summary") if r[2] == "New companies added to master, not confirmed"][0]
+
+    def test_pass_1_marks_a_new_company_until_a_person_answers_its_sector(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI)])
+        self.assertEqual((self.row()["note"], self.row()["verified"]), (AUTO_ADDED_NOTE, ""))
+        self.assertEqual(self.count(), 1)
+        sector = [i for i in res.pending_items if i["field"] == "sector"][0]
+        self.decide(sector, "changed", "IT Services")
+        self.again()
+        self.assertEqual((self.row()["note"], self.row()["verified"]), ("", "yes"))
+        self.assertEqual(self.count(), 0)
+
+    def test_an_ai_sector_answer_does_not_confirm_the_company(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI)])
+        sector = [i for i in res.pending_items if i["field"] == "sector"][0]
+        self.decide(sector, "changed", "IT Services", by="Claude", reason="Software firm per its website")
+        self.again()
+        self.assertEqual((self.row()["note"], self.row()["verified"]), ("Software firm per its website", ""))
+        self.assertEqual(self.count(), 0)       # no longer auto-added: it is on the AI confirm list instead
 
 
 def sheet_grid(path, name):

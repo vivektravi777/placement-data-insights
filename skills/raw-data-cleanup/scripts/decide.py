@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from layout import STANDARD, PAY_UNITS, one_year           # noqa: E402
-from master import Master, norm, tidy, today, is_ai, PROGRAM_GROUPS, DEGREE_LEVELS, SENIORITY_LEVELS  # noqa: E402
+from master import Master, norm, tidy, today, is_ai, AUTO_ADDED_NOTE, PROGRAM_GROUPS, DEGREE_LEVELS, SENIORITY_LEVELS  # noqa: E402
 from clean import UNKNOWN, gap_key, degree_named                                  # noqa: E402
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -234,7 +234,9 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
             # a person calling the employer "Education" is what makes it a college, never a keyword
             c.update(sector=value, sector_decided="yes", employer_type="Education" if norm(value) == "education" else "Company")
         # a person's answer makes the company verified: never asked again (ruling P46)
-        c.update(decided_by=by, verified=verified, note=tidy(reason) if ai else c.get("note", ""))
+        # a person's answer also clears pass 1's "not confirmed" note (ruling P58)
+        kept = "" if c.get("note", "") == AUTO_ADDED_NOTE else c.get("note", "")
+        c.update(decided_by=by, verified=verified, note=tidy(reason) if ai else kept)
         m.save("companies")
     elif kind == "seniority":
         if value != UNKNOWN:

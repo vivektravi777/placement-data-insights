@@ -57,6 +57,16 @@ def ai_unverified(row):
     return bool(row) and is_ai(row.get("decided_by", "")) and row.get("verified", "") != "yes"
 
 
+# The note on a company pass 1 saved before any person saw it (ruling P58). A person's sector answer confirms
+# the company and clears the note, so the rows still carrying it are the ones nobody has confirmed.
+AUTO_ADDED_NOTE = "Added by pass 1; confirmed when a person answers its sector"
+
+
+def auto_added(row):
+    """A company pass 1 saved that no person has confirmed yet."""
+    return bool(row) and row.get("note", "") == AUTO_ADDED_NOTE and row.get("verified", "") != "yes"
+
+
 PROGRAM_GROUPS = ["Engineering", "Management", "Design", "Arts and Science", "Other"]
 SENIORITY_LEVELS = ["Entry", "Mid", "Senior", "Leadership"]
 DEGREE_LEVELS = ["Bachelor", "Master", "Doctorate", "Diploma", "Unknown"]
@@ -285,7 +295,7 @@ class Master:
         words = [w for w in norm(name).split() if w != "and" and w not in self.placeholders.get("legal_suffix", set())]
         return "".join(words)
 
-    def add_company(self, name, employer_type="Company"):
+    def add_company(self, name, employer_type="Company", note=""):
         key = self.company_key(name)
         salt = 0
         while True:
@@ -295,7 +305,7 @@ class Master:
             salt += 1
         self.t["companies"].append({"company_id": cid, "company": tidy(name), "sector": "", "sector_decided": "",
                                     "employer_type": employer_type, "added_on": today(),
-                                    "verified": "", "decided_by": "", "note": ""})
+                                    "verified": "", "decided_by": "", "note": note})
         self.t["company_aliases"].append({"alias": key, "company_id": cid})
         self.company_by_alias[key] = cid
         self.company[cid] = self.t["companies"][-1]

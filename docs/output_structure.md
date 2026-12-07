@@ -177,17 +177,17 @@ Unknown headings are no longer held; they are layout questions in `review_queue`
 | `queue_id` | `Q-91AF03` | Stable ID |
 | `table` | `both` | Which file |
 | `source_file`, `source_sheet` | `2022-23` | Where the item comes from (layout items) |
-| `field` | `company` | What kind of value. Layout items: `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`. Value items: `offer_tag`, `company`, `degree`, `branch`, `founder`, `sector`, `role` |
+| `field` | `company` | What kind of value. Layout items: `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`. Layout also: `year_overlap`. Value items: `offer_tag`, `one_company`, `company`, `degree`, `branch`, `missing_degree`, `missing_branch`, `sector`, `role`, `seniority` |
 | `raw_value` | `Northwind Systems Ltd` | The value in doubt |
 | `rows_affected` | `11` | Size of the decision |
 | `blocks_rows` | `yes` | Whether rows wait on it |
 | `suggestion` | `Same as Northwind Systems Limited` | Proposed answer |
 | `suggestion_reason` | `Differs only by legal suffix` | Why |
-| `suggested_by` | `rule` / `ai` | Where the suggestion came from |
+| `suggested_by` | `rule` / `ai` / `earlier master` | Where the suggestion came from |
 | `confidence` | `high` / `medium` / `low` | How sure |
 | `samples` | `650000, 720000, 480000` | 5 to 10 sample values, or the top 3 candidate header rows |
 | `answer_options` | `lpa / rupees_per_year / rupees_per_month` | The answers the item accepts |
-| `decision` | blank / `approved` / `changed` / `rejected` / `left_blank` | Sitting result |
+| `decision` | blank / `approved` / `changed` / `unknown` / `removed` / `rejected` (`left_blank` is read as `unknown`) | Sitting result |
 | `final_value` | `C-4F9A1C07` | What was saved to the master |
 | `decided_by`, `decided_on` | | Accountability |
 

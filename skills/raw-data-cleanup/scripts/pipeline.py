@@ -839,6 +839,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                  "master/companies.csv has %s for %s. The last row is used; keep one row and delete the other"
                  % (" and ".join("'%s'" % (x or "not a company") for x in found), cid))
     res.used = used
+    # companies pass 1 saved to master before any person saw them (ruling P58)
+    res.auto_added = sum(1 for c in m.t["companies"] if master.auto_added(c))
 
     # ------------------------------------------------------------ expected fields
     if p_rows and all(r.get("program") is None and r.get("branch") is None for r in p_rows):
@@ -1285,6 +1287,9 @@ def write_ops_log(run_dir, state, res, pass_reached):
     add("Run", "Pending held rows", len(res.pending_held), "Each must be decided before pass 2")
     add("Run", "AI answers to confirm", len(to_confirm),
         "Saved by an AI, used in the upload, not verified. They do not stop pass 2; a person approves or changes each")
+    add("Run", "New companies added to master, not confirmed", getattr(res, "auto_added", 0),
+        "Rows in master/companies.csv with the note '%s'. Pass 1 saved them before a person saw them; check them "
+        "before committing master/" % master.AUTO_ADDED_NOTE)
     if state.get("suggest_from"):
         add("Run", "Suggestions from an earlier master", state["suggest_from"], "Its answers are shown as suggestions only")
     add("Run", "Master folder", state["master"], "")

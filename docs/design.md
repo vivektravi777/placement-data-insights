@@ -499,16 +499,16 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 9 | Salary band edges | Lower edge included, upper excluded: 4.0 is in 4-6 | A value must fall in exactly one band |
 | 10 | Year from the sheet name | Noted once per sheet in `run_summary`, not once per row in `change_log` | Otherwise every row counts as "auto-fixed" |
 | 11 | `column_mapping.decided_by` | "layout profile" only when the profile existed before the run began. In the run where a person answers, it says "AI plus person" | The sheet should say how it was decided in this run |
-| 12 | Who suggests | The scripts give rule-based hints (number size, year-like values). The skill's AI adds its reading in the sitting. Only a person's answer is saved | The scripts must give the same result every run |
+| 12 | Who suggests | The scripts give rule-based hints (number size, year-like values). The skill's AI adds its reading in the sitting. Only a person's answer is saved. Superseded in 3.2.0 (s20, fix plan step 10): an AI may also save `sector`, `role` and `seniority` answers, unverified until a person confirms; pass 1 saves new company names, marked until a sector answer confirms them (3.3.3) | The scripts must give the same result every run |
 | 13 | Pass 2 with nothing clean | Stops if every file or sheet was refused | An empty upload is never useful |
 | 14 | Wide sheet of counts, after the person confirms | Superseded by P34 (D40, row 36): the tool suggests nothing and the person picks each time, leave the sheet out or expand it into rows | Was Claude's reading of P24; Vivek ruled in P34 |
 | 15 | Company spelling key | Ignores case and spaces only. "Quill&Feather" and "QuillFeather" are two spellings; the second is asked | Section 6 says case and spaces. Punctuation can separate two real companies |
 | 16 | Name saved for a new company | Its most common spelling in the run (ties: alphabetical) | The saved name must not depend on row order |
-| 17 | Seniority | Founder, Co-founder and Owner are not level words. "Product Owner" has a blank level | Ownership is read by `is_founder`, not by seniority |
+| 17 | Seniority | Founder, Co-founder and Owner are not level words. "Product Owner" has a blank level | Ownership is read as role family Founder (2.1.0; `is_founder` is gone), not by seniority |
 | 18 | Program with no known group | `program_group` = Other | Confirmed list has Other; a blank group would drop the alumnus from every group count |
 | 19 | Pay text | Commas are removed only where they group digits (6,50,000). "5,6" and "-5" are unreadable and held | A wrong pay is worse than a held row |
 | 20 | Taking an answer back | `decide.py undo` removes the saved answer and the layout profile built on it; the item is asked again | A wrong answer must be fixable without editing `master/` by hand |
-| 21 | Who may sign | A decision signed ai / claude / assistant / bot is refused, except a founder item marked "AI may decide", and that needs a reason | "The skill never decides on its own" |
+| 21 | Who may sign | A decision signed ai / claude / assistant / bot is refused, except a `sector`, `role` or `seniority` item (3.2.0; the founder question is gone since 2.1.0), and that needs a reason; the answer is saved unverified until a person confirms it | "The skill never decides on its own" |
 | 22 | Same file given twice | Read once, noted in `run_summary` | Otherwise every student is counted twice |
 | 23 | Upload from an earlier pass 2 | Deleted when a later pass 2 stops | A stale upload workbook must not sit beside a run that no longer passes |
 | 24 | "Identical" alumni rows | Same ID and same values ignoring case and spaces only. "C++ Developer" and "C# Developer" under one ID are a conflict; both are held | One UUID = one alumnus, but the tool must not pick which copy is right |
@@ -554,11 +554,13 @@ Paths in the sections above were updated: the tool is `skills/raw-data-cleanup/s
 |---|---|
 | `SKILL.md`, `references/answers.md` | What the AI follows; answer formats |
 | `scripts/` | The tool. Paths come from the script's own location, nothing outside the folder |
-| `master/` | 18 lists |
+| `master/` | 18 lists (20 since 3.3.0: `column_words`, `place_words`) |
 | `CHANGELOG.md`, `requirements.txt` | Version and approved changes; `xlrd` |
 
 Outputs: `<folder of the first input file>/output/<run_id>/`. A private run keeps its own
-copy of the lists at `<that output folder>/master/`.
+copy of the lists at `<that output folder>/master/`. Superseded in 1.1.0 (s20): the two
+workbooks go to `output/<Institute Name>/`, working files to `output/<Institute Name>/work/<run_id>/`,
+and the shared master in git is the default.
 
 ### 19.2 One year in two sources
 
@@ -643,3 +645,4 @@ against the version before. Decisions D68 to D80.
 | Company identity | Name inside name is asked; `X|place` asked as one company; one held answer covers identical cells in the same file and sheet |
 | Layout | Heading words name one field when no other column claims it; a plain heading row needs no question; one heading question per layout |
 | Row count | Trailing empty rows reported on their own line |
+| New companies (3.3.3, D81) | Pass 1 marks each new company in the master until a person's sector answer confirms it; `run_summary` counts the marked rows |

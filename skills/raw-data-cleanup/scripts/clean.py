@@ -7,7 +7,7 @@ import difflib
 import re
 
 from layout import RANGE, pay_unit_from_text, two_year, one_year, is_number
-from master import norm, tidy
+from master import norm, tidy, AUTO_ADDED_NOTE
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # a pay cell is read only when it is: [rupee word or CTC] number [to number] [unit words]. Anything else is held.
@@ -303,7 +303,7 @@ class CompanyResolver:
                            "unit or hiring track of it, or a different company" % (tidy(name), self.m.company[inside]["company"]),
                            "low")
             if res is None:
-                cid = self.m.add_company(name, "Company")
+                cid = self.m.add_company(name, "Company", note=AUTO_ADDED_NOTE)
                 self._add_core(name, cid)
                 res = ("id", cid)
         self.results[key] = res

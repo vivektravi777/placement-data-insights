@@ -1,7 +1,7 @@
 # Handoff: skill fixes after the first real run
 
 Status: OPEN
-Written: 2026-12-07 (updated after steps 1-13; next thread starts at step 14)
+Written: 2026-12-07 (updated after step 14 and its fixes, 3.3.3; next is step 15, his shared rerun)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Approved plan (full, with coverage table and step order): `C:\Users\vivek\.claude\plans\read-only-analysis-first-do-merry-summit-of-b234fbab-2ccd-44da-a8c9-345f1082b268.md`
 
@@ -54,35 +54,38 @@ Build the approved 15-step fix plan for the `raw-data-cleanup` skill so the uplo
 
 - [x] Step 13 (v3.3.2, docs only): SKILL.md (shared master default, private trial only on request and never chosen by the AI; intake asks for an earlier master; rules "you research and suggest; a person decides"; rounds 4/5 split; research covers short branch codes and flags unverifiable companies; report adds AI answers to confirm + run_summary warnings; column_words/place_words listed as fixed), references/answers.md (Title Case levels, `||` form removed), design.md (s1 status, s2, s3, s4, s5, s6, s7, s8, s10, s15, s18 rows 38+54, new s20), decisions D68-D80, CLAUDE.md (rulings, real values only in master/, folder map), docs/output_structure.md upload sheets + sample rows (outside the plan list; stale since 2.0.0). Ruling P55: "Start step 13". 177 ran, OK. Skill-creator `step-13/iteration-1/` (3 Q&A evals, viewer `review.html`): new 18/18 vs old 14/18 (old recommended private, put `--master` in a shared run, no warnings or git-history reminder in the report).
 
+- [x] Step 14 verify (fresh agent, P58): 177 OK; steps 1-12 DONE, 13 PARTIAL (stale doc lines); all invariants hold. Findings: (1, medium) pass 1 writes new companies into the git master unseen and unmarked; (2, low) a not-a-company employer shows sector Unknown in placements but blank in company_summary (`pipeline.py:579` vs `:900`); (3, low) role/sector items say `suggested_by=ai` with no suggestion (`pipeline.py:751, 825`); (4, low) AI refusal message on a confirm item is confusing, and an AI's reason stays in `companies.note` after a person verifies; (5, low) no test for step 1's no-change claim; docs; a real-looking signer name.
+- [x] Fix of finding 1 (3.3.3, D81, his "A. Label + count"): `master.AUTO_ADDED_NOTE` on companies pass 1 adds (`clean.py`); a person's sector answer clears it (`decide.py`); run_summary `New companies added to master, not confirmed`; SKILL.md rule line, report step 6, commit step. 179 ran, OK (2 new in `AutoAddedCompanies`). Compare `step-14/` (old side runs from `old_root/` with the committed tests): only that run_summary line is new.
+- [x] Docs: design.md rows 12, 17, 21, s19.1 marked superseded, s20 row; output_structure.md review_queue fields + decisions; decisions D81; signer name masked to "Ops Person" in tests and here.
+
 ## 4. Next (ordered; detail in the plan file)
 
-14. Verify (fresh agent, fresh thread). 15. His shared rerun.
-Each step: CHANGELOG line + version bump + tests, counts reported before the next.
+15. His shared rerun. Watch: `New companies added to master, not confirmed` before committing master/; column_mapping `column word` lines; the count of `company` items from the containment check.
+Findings 2-5 are open, not approved: each needs his yes before a change.
 
 ## 5. Files touched
 
 | File | State |
 |---|---|
-| `docs/prompts.md` (P46, P47, P50-P54) | Uncommitted |
-| `.handoffs/skill-fixes-after-first-run.md` | This file, uncommitted |
-| `skills/raw-data-cleanup/` CHANGELOG, SKILL.md (3.2.0), references/answers.md, scripts/pipeline.py, scripts/decide.py, scripts/master.py, scripts/clean.py, scripts/layout.py, master/ (9 lists, incl. degrees.csv Title Case, offer_tags + company column, new place_words.csv, roles + seniority_rules new columns); `tests/test_tool.py`; `.gitignore` (workspace); `CLAUDE.md` (20 lists) | Uncommitted |
+| Steps 0-13 | Committed (602d0e6) |
+| `skills/raw-data-cleanup/` CHANGELOG, SKILL.md (3.3.3), scripts/master.py, clean.py, decide.py, pipeline.py; `tests/test_tool.py`; `docs/design.md`, `output_structure.md`, `decisions.md`, `prompts.md` (P58); this file | Uncommitted |
 
 ## 6. Open questions for him
 
 - Which row showed "Own startup" as Company (#29)? Not found in the run: "Own Company" -> unknown, "Stealth Startup" -> company.
-- Commit the docs files above?
+- Fix verify findings 2-5 (low)?
 - (Step 7 eval) `undo` works only inside the run that made the answer; an Unknown or removal saved in an earlier run cannot be reopened except by an owner-approved change. Fix later?
 - (Step 7 eval) The repo `master/branches.csv` holds general branch rows (CSE etc.): does that clash with "nothing in master/ is pre-filled from any institute's data"? (They are generic names, not institute data.)
 
 ## 7. Do NOT assume
 
-- The private master's sector/role values were chosen by Claude (D66), signed Kumar: suggestions only, never verified.
+- The private master's sector/role values were chosen by Claude (D66), signed with a person's name (masked here): suggestions only, never verified.
 - Pushing real names to git cannot be fully undone; Vivek commits and pushes.
 - No run on real files by Claude; `samples/` only.
 - Corrections found in the analysis: raw UUID is kept today (prefixed); 25 alumni years are blank (not all filled); founder 199 came from the audit script, the run gave 188; 179/260 "blank rows" are trailing empty rows, nothing lost; typed pay is already checked against the limits (design s18 row 54 is stale). Since step 7 the 25 blank alumni years are held rows (`batch_unreadable`), not blank.
 - A removed or held row is never silently dropped: row_balance must stay OK.
 - `run_demo.py` must set `test_tool.SKILL` to the side's own skill folder (fixed in step-03), or the old side silently uses the new master.
-- Tests run with `python -m unittest discover -s tests`; 177 is the current count (3.3.2).
+- Tests run with `python -m unittest discover -s tests`; 179 is the current count (3.3.3).
 - Tests: most test classes inherit `GAPS_ANSWERED_BEFORE = True` (gap answers pre-saved for the test institute); `DemoRun`, `RealTestReadiness`, `DegreeInBranch`, `ValueAnswers` set False.
 - Since step 10 an AI may sign sector, role, seniority only (`decide.AI_MAY_DECIDE`), with --reason; never a confirm item. Eval 1 prompt did not cover the `(I)` tag, an out-of-scope row and a duplicate ID, so neither side made an upload: an eval gap, not a skill bug.
 - (fixed in step 13) answers.md `||` held-row form removed.

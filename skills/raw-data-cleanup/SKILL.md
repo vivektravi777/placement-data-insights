@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.3.2 (history in `CHANGELOG.md`).
+Version 3.3.3 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -34,6 +34,10 @@ example `python "<skill>/scripts/pipeline.py" ...`. Commands work from any folde
   with a reason. Never sign under the person's name. Your answer is used in the upload but
   saved as not verified, and it comes back on the confirm list until a person approves it.
   A value a person approves is verified and never asked again.
+- **A new company is confirmed by its sector answer.** Pass 1 saves every new company name to
+  `master/companies.csv` before anyone sees it, with the note "Added by pass 1; confirmed when
+  a person answers its sector". A person's sector answer verifies the company and clears the
+  note; `run_summary` counts the rows still carrying it.
 - **Founder titles are not asked.** A title listed in `master/founder_titles.csv` (Founder,
   Co-founder, Owner, Business Owner, Proprietor, Entrepreneur) gets role family Founder by
   rule. A new title with a founder-like word comes up as a `role` item; the person answers it.
@@ -275,7 +279,8 @@ Use this structure, so the person can check that nothing was lost:
 5. **What was learned.** New entries now in the master lists (they are not asked again).
 6. **AI answers still to confirm.** The count from `run_summary` and the `ROUND 6` list: the
    values you signed, used in the upload but not verified. Say who should check them.
-   Also read out any `run_summary` warning (for example one company given two sectors).
+   Also read out any `run_summary` warning (for example one company given two sectors), and
+   the count of new companies added to master, not confirmed.
 7. **Suggestions for the tool**, if any (step 6).
 
 ## Step 6: suggestions, one at a time
@@ -312,8 +317,9 @@ person once: the names in these lists stay in git history after a push.
 git status --short "<skill>/master/"
 ```
 
-Show the person which lists changed and ask whether to share them with the team. Only on
-their yes:
+Show the person which lists changed and ask whether to share them with the team. If
+`run_summary` shows new companies added to master, not confirmed, say so: those names were
+saved by pass 1 and no person has answered their sector yet. Only on their yes:
 
 ```
 git add "<skill>/master/"

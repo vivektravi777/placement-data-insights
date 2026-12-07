@@ -954,3 +954,15 @@ Workspace popup, his words: "i will decide when need to delete later". The folde
 ```text
 commit it and push
 ```
+
+## P58 - 2026-12-07 - Step 14 verify; fix finding 1 and the docs
+
+```text
+continue the handoff skill-fixes-after-first-run
+```
+
+Popup: "Fresh agent now (Recommended)". A fresh agent verified steps 1-13: 177 tests OK, 12 of 13 steps DONE, step 13 docs PARTIAL; findings ranked (1 medium: pass 1 writes new companies into the git master unseen; 4 low; stale doc lines; a real-looking signer name in the handoff and tests).
+
+Popup: "Fix #1 + docs (Recommended)". Claude read the code: a new company is asked its sector every run and a person's sector answer verifies it, so the gap is only that unseen names enter the master unmarked.
+
+Popup: "A. Label + count (Rec.)". Built as 3.3.3 (D81): note on each pass-1 company, cleared by a person's sector answer; run_summary count; SKILL.md lines. 179 tests OK. Docs: design.md rows 12, 17, 21 and s19.1, output_structure.md review_queue fields and decisions; signer name masked to "Ops Person".

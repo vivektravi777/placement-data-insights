@@ -1160,3 +1160,7 @@ Keep the parent roll-ups as they are, like [Company A] and [Company B], and log 
 **P76** (2026-12-08)
 
 Popup: "Apply all 373". Claude applied the renames signed Vivek on his order (D89; master backed up first), reran pass 2 (every balance line OK; placements 4,002, alumni 2,154, companies 1,656) and the tests (192 OK). D92 logged. Left for later: 6 non-company names (section D of the list), one possible duplicate (section E), and one name the style missed (two capital words kept as acronyms).
+
+**P77** (2026-12-08)
+
+Popup: "Leftover 8 items". Four non-employer values were already marked employer type Unknown with no rows in this run (no question). Popups (company names masked): a sentence naming a firm -> "[Company J] (Recommended)" (renamed to the firm inside the text); a sentence with no employer -> "Leave as is"; [Company K] vs [Company L], one letter apart -> "Keep apart" (saved as different); a name in capitals -> "[Company M] in Title Case (Recommended)". Claude ran the answers signed Vivek on his order (D89); pass 2 rerun, every balance line OK; 192 tests OK.

@@ -53,16 +53,13 @@ pass 2, report, commit master.
       `private/company_combining_ins0001.md` (357 lines). S-2 `applied`.
 - [x] D90 parent-level and D91 takeover assumptions logged; run suggestion S-4 (future unit-level split).
 - [x] 373 master names cleaned (D92), list approved by Vivek; pass 2 rerun (OK); 192 tests OK. Master committed.
+- [x] Leftover name items (P77): 2 renamed, 1 pair kept apart, 1 left as is, 4 already non-employers.
 - [x] Real names found in `docs/prompts.md` and CHANGELOG masked (two were already in commit 9af057b's history).
 
 ## 4. Next (in order)
 
-1. Section D of `private/name_cleanup_ins0001.md`: 6 company values that are not employer names (Unknown, or the firm
-   inside the text?). His answer per item.
-2. Section E: one possible duplicate pair (one letter apart) - a pair answer if he wants it asked.
-3. One name the style rule missed (a word in capitals kept as an acronym) - his OK to rename.
-4. Round 6: confirm the AI-signed values (3,026), or decide who in ops does it.
-5. S-3 (noisy pair checks), F02, F03; then the dashboard (part 3).
+1. Round 6: confirm the AI-signed values (3,026), or decide who in ops does it.
+2. S-3 (noisy pair checks), F02, F03; then the dashboard (part 3).
 
 ## 5. Files touched
 

@@ -20,7 +20,7 @@ import clean            # noqa: E402
 import decide           # noqa: E402
 import make_samples     # noqa: E402
 import pipeline         # noqa: E402
-from master import Master, AUTO_ADDED_NOTE   # noqa: E402
+from master import Master, AUTO_ADDED_NOTE, norm as master_norm   # noqa: E402
 from xlsx_io import read_xlsx   # noqa: E402
 
 SAMPLES = os.path.join(ROOT, "samples")
@@ -1312,6 +1312,20 @@ class Rules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.m = Master(os.path.join(SKILL, "master"))
+
+    def test_branch_names_are_standard(self):
+        # his ruling (P59): one standard Indian name per branch; raw spellings are aliases of it
+        cse = "Computer Science and Engineering"
+        for raw, std in (("Computer Science & Engineering", cse), ("Computer Science Engineering", cse),
+                         ("Computer Engineering", cse), ("Computer Science", "Computer Science"),
+                         ("Electronics & Communication Engineering", "Electronics and Communication Engineering"),
+                         ("Electrical & Electronics Engineering", "Electrical and Electronics Engineering"),
+                         ("Electrical Engineering", "Electrical Engineering"), ("Mechanical", "Mechanical Engineering"),
+                         ("Artificial Intelligence & Data Science", "Artificial Intelligence and Data Science")):
+            self.assertEqual(self.m.branch_lookup(master_norm(raw), "")["branch"], std, raw)
+        names = {r["branch"] for r in self.m.t["branches"]}
+        self.assertNotIn("Computer Science Engineering", names)
+        self.assertNotIn("Computer Engineering", names)
 
     def test_founder_titles(self):
         # his ruling (P46): Founder family = Founder, Co-founder, Owner, Business Owner, Proprietor, Entrepreneur

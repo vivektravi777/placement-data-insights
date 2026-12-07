@@ -966,3 +966,27 @@ Popup: "Fresh agent now (Recommended)". A fresh agent verified steps 1-13: 177 t
 Popup: "Fix #1 + docs (Recommended)". Claude read the code: a new company is asked its sector every run and a person's sector answer verifies it, so the gap is only that unseen names enter the master unmarked.
 
 Popup: "A. Label + count (Rec.)". Built as 3.3.3 (D81): note on each pass-1 company, cleared by a person's sector answer; run_summary count; SKILL.md lines. 179 tests OK. Docs: design.md rows 12, 17, 21 and s19.1, output_structure.md review_queue fields and decisions; signer name masked to "Ops Person".
+
+## P59 - 2026-12-07 - Branch names to one standard; why the companies master is empty
+
+```text
+what is next?
+```
+
+```text
+Before that, I have few doubts here. So let's look into the branches master CSV. Here one branch is computer science and engineering, then computer science engineering, then computer science, computer engineering. So this all should be in one computer science engineering, right? Why in that branch column it's showing all are separate?
+```
+
+```text
+Okay, so you think deep and make it all the similar things like that one. Merge not only computer science, if anything else in that branches, think deeper and validate with that standards and merge. If you need any doubt, ask me and get a clarity. Then update them branches master data.
+```
+
+```text
+So right now you go with the market Indian standard format. In the raw files, the names will not be perfect, so make it a proper, standard, structured naming. That should be the master file, right? Whatever names are there, they should be structured names.
+```
+
+```text
+One thing I want to ask you, like, why this company master files are still empty? Why we didn't get it from that output folder? So how when we will get fill that master company files and all? to run a new raw cleaning process, that only it will get it, or what is the what is the step, at what step you will get it?
+```
+
+Claude checked the 23 branch rows against AICTE names and proposed merges per pair (D82). Popups: "Keep separate (Rec.)" for the Computer Science alias (a B.Sc course too); "Fill via rerun (Rec.)" for the companies master (D83). Built as 3.3.4, data only.

@@ -1200,3 +1200,22 @@ Claude read the handoff back; popup -> "Start batch 3 (Recommended)". Claude rea
 **P83** (2026-12-08)
 
 Popups after P82: batch 3 -> "Commit, then batch 4 (Recommended)" (commit ea254d8). F02 row numbers -> "<=10 rows per sheet (Recommended)"; F02 ops log -> "Add seen_in column (Recommended)"; F03 program group -> "Degree (Recommended)"; order -> "F02 now, then F03 here (Recommended)". F02 built as raw-data-cleanup 4.2.0 (D96).
+
+**P84** (2026-12-08)
+
+```text
+continue the handoff skill-fixes-f02-f15
+```
+
+```text
+how many steos are there to comoplete?
+```
+
+```text
+Yes, start F03
+```
+
+Claude read the handoff back and counted what is left: F03 (proposal, his review, build, commit), F15, then a fresh-thread verify and the INS0001 rerun. F03 data step: Claude read the UGC Specification of Degrees (2014 notification and amendments, UGC Compendium e-book pages 1088-1109) and AICTE's core and emerging branches (APH 2023-24) and UG course names (APH 2019-20 Appendix 2.3), and wrote `docs/f03-proposal/` (40 degrees, 91 branches, 137 + 193 spellings, 465 degree-branch pairs, README with sources and six open questions). The master is not changed. Every general spelling in today's master is covered (checked by script).
+Popups: Q1 BCA and MCA group -> "Arts and Science (Recommended)"; Q2 B.Arch and M.Arch -> "Design (Recommended)"; Q3 Ph.D -> "Other, any branch (Recommended)"; Q4 engineering Diploma -> "Engineering (Recommended)". All four as proposed; the CSVs already carry them.
+Popups: Q5 BHMCT -> "Management (Recommended)"; Q6 -> "Rename, keep spelling (Recommended)"; review -> "Approve official, check rest (Recommended)". UGC and AICTE rows in `degrees.csv` and `branches.csv` set `verified=yes`; `common use` rows shown to him for checking.
+Popup: common-use rows (3 degrees, 49 branches, their pairs) -> "Approve all (Recommended)". Every row in `docs/f03-proposal/` is now `verified=yes`; the master is still untouched. Next: judge which F03 code steps are still needed.

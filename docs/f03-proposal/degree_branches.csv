@@ -1,0 +1,466 @@
+degree,branch,source
+B.Arch,Architecture,common use
+B.Com,Accounting and Finance,common use
+B.Com,Banking and Insurance,common use
+B.Com,Computer Applications,common use
+B.Com,Finance,common use
+B.Com,International Business,common use
+B.Com,Marketing,common use
+B.Des,Animation and Multimedia,common use
+B.Des,Communication Design,common use
+B.Des,Fashion Design,common use
+B.Des,Interior Design,common use
+B.Des,Product Design,common use
+B.Des,Textile Design,common use
+B.E.,Aeronautical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Aerospace Engineering,rule: every engineering branch under every engineering degree
+B.E.,Agricultural Engineering,rule: every engineering branch under every engineering degree
+B.E.,Artificial Intelligence,rule: every engineering branch under every engineering degree
+B.E.,Artificial Intelligence and Data Science,rule: every engineering branch under every engineering degree
+B.E.,Artificial Intelligence and Machine Learning,rule: every engineering branch under every engineering degree
+B.E.,Automobile Engineering,rule: every engineering branch under every engineering degree
+B.E.,Biomedical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Biotechnology,rule: every engineering branch under every engineering degree
+B.E.,Chemical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Civil Engineering,rule: every engineering branch under every engineering degree
+B.E.,Computer Science and Business Systems,rule: every engineering branch under every engineering degree
+B.E.,Computer Science and Engineering,rule: every engineering branch under every engineering degree
+B.E.,Cyber Security,rule: every engineering branch under every engineering degree
+B.E.,Data Science,rule: every engineering branch under every engineering degree
+B.E.,Electrical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electrical and Electronics Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electronics Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electronics and Communication Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electronics and Computer Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electronics and Instrumentation Engineering,rule: every engineering branch under every engineering degree
+B.E.,Electronics and Telecommunication Engineering,rule: every engineering branch under every engineering degree
+B.E.,Environmental Engineering,rule: every engineering branch under every engineering degree
+B.E.,Food Technology,rule: every engineering branch under every engineering degree
+B.E.,Industrial Engineering,rule: every engineering branch under every engineering degree
+B.E.,Industrial and Production Engineering,rule: every engineering branch under every engineering degree
+B.E.,Information Science and Engineering,rule: every engineering branch under every engineering degree
+B.E.,Information Technology,rule: every engineering branch under every engineering degree
+B.E.,Instrumentation Engineering,rule: every engineering branch under every engineering degree
+B.E.,Instrumentation and Control Engineering,rule: every engineering branch under every engineering degree
+B.E.,Internet of Things,rule: every engineering branch under every engineering degree
+B.E.,Manufacturing Engineering,rule: every engineering branch under every engineering degree
+B.E.,Marine Engineering,rule: every engineering branch under every engineering degree
+B.E.,Mechanical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Mechatronics Engineering,rule: every engineering branch under every engineering degree
+B.E.,Metallurgical Engineering,rule: every engineering branch under every engineering degree
+B.E.,Metallurgical and Materials Engineering,rule: every engineering branch under every engineering degree
+B.E.,Microelectronics and VLSI,rule: every engineering branch under every engineering degree
+B.E.,Mining Engineering,rule: every engineering branch under every engineering degree
+B.E.,Petroleum Engineering,rule: every engineering branch under every engineering degree
+B.E.,Production Engineering,rule: every engineering branch under every engineering degree
+B.E.,Robotics and Automation,rule: every engineering branch under every engineering degree
+B.E.,Software Engineering,rule: every engineering branch under every engineering degree
+B.E.,Textile Engineering,rule: every engineering branch under every engineering degree
+B.Ed,Education,common use
+B.F.Tech,Fashion Technology,common use
+B.Pharm,Pharmacy,common use
+B.Sc,Agriculture,common use
+B.Sc,Animation and Multimedia,common use
+B.Sc,Biochemistry,common use
+B.Sc,Biotechnology,common use
+B.Sc,Botany,common use
+B.Sc,Chemistry,common use
+B.Sc,Computer Science,common use
+B.Sc,Data Science,common use
+B.Sc,Economics,common use
+B.Sc,Electronics,common use
+B.Sc,Geography,common use
+B.Sc,Information Technology,common use
+B.Sc,Mathematics,common use
+B.Sc,Microbiology,common use
+B.Sc,Nursing,common use
+B.Sc,Physics,common use
+B.Sc,Psychology,common use
+B.Sc,Statistics,common use
+B.Sc,Statistics and Data Science,common use
+B.Sc,Zoology,common use
+B.Tech,Aeronautical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Aerospace Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Agricultural Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Artificial Intelligence,rule: every engineering branch under every engineering degree
+B.Tech,Artificial Intelligence and Data Science,rule: every engineering branch under every engineering degree
+B.Tech,Artificial Intelligence and Machine Learning,rule: every engineering branch under every engineering degree
+B.Tech,Automobile Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Biomedical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Biotechnology,rule: every engineering branch under every engineering degree
+B.Tech,Chemical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Civil Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Computer Science and Business Systems,rule: every engineering branch under every engineering degree
+B.Tech,Computer Science and Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Cyber Security,rule: every engineering branch under every engineering degree
+B.Tech,Data Science,rule: every engineering branch under every engineering degree
+B.Tech,Electrical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electrical and Electronics Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electronics Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electronics and Communication Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electronics and Computer Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electronics and Instrumentation Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Electronics and Telecommunication Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Environmental Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Food Technology,rule: every engineering branch under every engineering degree
+B.Tech,Industrial Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Industrial and Production Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Information Science and Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Information Technology,rule: every engineering branch under every engineering degree
+B.Tech,Instrumentation Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Instrumentation and Control Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Internet of Things,rule: every engineering branch under every engineering degree
+B.Tech,Manufacturing Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Marine Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Mechanical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Mechatronics Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Metallurgical Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Metallurgical and Materials Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Microelectronics and VLSI,rule: every engineering branch under every engineering degree
+B.Tech,Mining Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Petroleum Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Production Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Robotics and Automation,rule: every engineering branch under every engineering degree
+B.Tech,Software Engineering,rule: every engineering branch under every engineering degree
+B.Tech,Textile Engineering,rule: every engineering branch under every engineering degree
+BA,Animation and Multimedia,common use
+BA,Economics,common use
+BA,English,common use
+BA,Geography,common use
+BA,History,common use
+BA,Journalism and Mass Communication,common use
+BA,Mathematics,common use
+BA,Political Science,common use
+BA,Psychology,common use
+BA,Sociology,common use
+BA,Statistics,common use
+BA,Travel and Tourism,common use
+BA LLB,Law,common use
+BBA,Business Analytics,common use
+BBA,Finance,common use
+BBA,Hospitality and Tourism Management,common use
+BBA,Human Resource Management,common use
+BBA,Information Technology,common use
+BBA,International Business,common use
+BBA,Marketing,common use
+BBA,Operations Management,common use
+BBA,Travel and Tourism,common use
+BCA,Computer Applications,common use
+BDS,Dental Surgery,common use
+BHMCT,Hospitality and Tourism Management,common use
+BHMCT,Hotel Management and Catering Technology,common use
+BMS,Business Analytics,common use
+BMS,Finance,common use
+BMS,Hospitality and Tourism Management,common use
+BMS,Human Resource Management,common use
+BMS,Information Technology,common use
+BMS,International Business,common use
+BMS,Marketing,common use
+BMS,Operations Management,common use
+BMS,Travel and Tourism,common use
+BSW,Social Work,common use
+D.Pharm,Pharmacy,common use
+Diploma (Engineering),Aeronautical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Aerospace Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Agricultural Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Artificial Intelligence,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Artificial Intelligence and Data Science,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Artificial Intelligence and Machine Learning,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Automobile Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Biomedical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Biotechnology,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Chemical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Civil Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Computer Science and Business Systems,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Computer Science and Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Cyber Security,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Data Science,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electrical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electrical and Electronics Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electronics Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electronics and Communication Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electronics and Computer Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electronics and Instrumentation Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Electronics and Telecommunication Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Environmental Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Food Technology,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Industrial Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Industrial and Production Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Information Science and Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Information Technology,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Instrumentation Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Instrumentation and Control Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Internet of Things,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Manufacturing Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Marine Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Mechanical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Mechatronics Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Metallurgical Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Metallurgical and Materials Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Microelectronics and VLSI,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Mining Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Petroleum Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Production Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Robotics and Automation,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Software Engineering,rule: every engineering branch under every engineering degree
+Diploma (Engineering),Textile Engineering,rule: every engineering branch under every engineering degree
+LLB,Law,common use
+LLM,Law,common use
+M.Arch,Architecture,common use
+M.Com,Accounting and Finance,common use
+M.Com,Banking and Insurance,common use
+M.Com,Computer Applications,common use
+M.Com,Finance,common use
+M.Com,International Business,common use
+M.Com,Marketing,common use
+M.Des,Animation and Multimedia,common use
+M.Des,Communication Design,common use
+M.Des,Fashion Design,common use
+M.Des,Interior Design,common use
+M.Des,Product Design,common use
+M.Des,Textile Design,common use
+M.E.,Aeronautical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Aerospace Engineering,rule: every engineering branch under every engineering degree
+M.E.,Agricultural Engineering,rule: every engineering branch under every engineering degree
+M.E.,Artificial Intelligence,rule: every engineering branch under every engineering degree
+M.E.,Artificial Intelligence and Data Science,rule: every engineering branch under every engineering degree
+M.E.,Artificial Intelligence and Machine Learning,rule: every engineering branch under every engineering degree
+M.E.,Automobile Engineering,rule: every engineering branch under every engineering degree
+M.E.,Biomedical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Biotechnology,rule: every engineering branch under every engineering degree
+M.E.,Chemical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Civil Engineering,rule: every engineering branch under every engineering degree
+M.E.,Computer Science and Business Systems,rule: every engineering branch under every engineering degree
+M.E.,Computer Science and Engineering,rule: every engineering branch under every engineering degree
+M.E.,Cyber Security,rule: every engineering branch under every engineering degree
+M.E.,Data Science,rule: every engineering branch under every engineering degree
+M.E.,Electrical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electrical and Electronics Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electronics Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electronics and Communication Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electronics and Computer Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electronics and Instrumentation Engineering,rule: every engineering branch under every engineering degree
+M.E.,Electronics and Telecommunication Engineering,rule: every engineering branch under every engineering degree
+M.E.,Environmental Engineering,rule: every engineering branch under every engineering degree
+M.E.,Food Technology,rule: every engineering branch under every engineering degree
+M.E.,Industrial Engineering,rule: every engineering branch under every engineering degree
+M.E.,Industrial and Production Engineering,rule: every engineering branch under every engineering degree
+M.E.,Information Science and Engineering,rule: every engineering branch under every engineering degree
+M.E.,Information Technology,rule: every engineering branch under every engineering degree
+M.E.,Instrumentation Engineering,rule: every engineering branch under every engineering degree
+M.E.,Instrumentation and Control Engineering,rule: every engineering branch under every engineering degree
+M.E.,Internet of Things,rule: every engineering branch under every engineering degree
+M.E.,Manufacturing Engineering,rule: every engineering branch under every engineering degree
+M.E.,Marine Engineering,rule: every engineering branch under every engineering degree
+M.E.,Mechanical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Mechatronics Engineering,rule: every engineering branch under every engineering degree
+M.E.,Metallurgical Engineering,rule: every engineering branch under every engineering degree
+M.E.,Metallurgical and Materials Engineering,rule: every engineering branch under every engineering degree
+M.E.,Microelectronics and VLSI,rule: every engineering branch under every engineering degree
+M.E.,Mining Engineering,rule: every engineering branch under every engineering degree
+M.E.,Petroleum Engineering,rule: every engineering branch under every engineering degree
+M.E.,Production Engineering,rule: every engineering branch under every engineering degree
+M.E.,Robotics and Automation,rule: every engineering branch under every engineering degree
+M.E.,Software Engineering,rule: every engineering branch under every engineering degree
+M.E.,Textile Engineering,rule: every engineering branch under every engineering degree
+M.Ed,Education,common use
+M.Pharm,Pharmacy,common use
+M.Sc,Agriculture,common use
+M.Sc,Animation and Multimedia,common use
+M.Sc,Biochemistry,common use
+M.Sc,Biotechnology,common use
+M.Sc,Botany,common use
+M.Sc,Chemistry,common use
+M.Sc,Computer Science,common use
+M.Sc,Data Science,common use
+M.Sc,Economics,common use
+M.Sc,Electronics,common use
+M.Sc,Geography,common use
+M.Sc,Information Technology,common use
+M.Sc,Mathematics,common use
+M.Sc,Microbiology,common use
+M.Sc,Nursing,common use
+M.Sc,Physics,common use
+M.Sc,Psychology,common use
+M.Sc,Statistics,common use
+M.Sc,Statistics and Data Science,common use
+M.Sc,Zoology,common use
+M.Tech,Aeronautical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Aerospace Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Agricultural Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Artificial Intelligence,rule: every engineering branch under every engineering degree
+M.Tech,Artificial Intelligence and Data Science,rule: every engineering branch under every engineering degree
+M.Tech,Artificial Intelligence and Machine Learning,rule: every engineering branch under every engineering degree
+M.Tech,Automobile Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Biomedical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Biotechnology,rule: every engineering branch under every engineering degree
+M.Tech,Chemical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Civil Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Computer Science and Business Systems,rule: every engineering branch under every engineering degree
+M.Tech,Computer Science and Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Cyber Security,rule: every engineering branch under every engineering degree
+M.Tech,Data Science,rule: every engineering branch under every engineering degree
+M.Tech,Electrical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electrical and Electronics Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electronics Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electronics and Communication Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electronics and Computer Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electronics and Instrumentation Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Electronics and Telecommunication Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Environmental Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Food Technology,rule: every engineering branch under every engineering degree
+M.Tech,Industrial Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Industrial and Production Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Information Science and Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Information Technology,rule: every engineering branch under every engineering degree
+M.Tech,Instrumentation Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Instrumentation and Control Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Internet of Things,rule: every engineering branch under every engineering degree
+M.Tech,Manufacturing Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Marine Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Mechanical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Mechatronics Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Metallurgical Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Metallurgical and Materials Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Microelectronics and VLSI,rule: every engineering branch under every engineering degree
+M.Tech,Mining Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Petroleum Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Production Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Robotics and Automation,rule: every engineering branch under every engineering degree
+M.Tech,Software Engineering,rule: every engineering branch under every engineering degree
+M.Tech,Textile Engineering,rule: every engineering branch under every engineering degree
+MA,Animation and Multimedia,common use
+MA,Economics,common use
+MA,English,common use
+MA,Geography,common use
+MA,History,common use
+MA,Journalism and Mass Communication,common use
+MA,Mathematics,common use
+MA,Political Science,common use
+MA,Psychology,common use
+MA,Sociology,common use
+MA,Statistics,common use
+MA,Travel and Tourism,common use
+MBA,Business Analytics,common use
+MBA,Finance,common use
+MBA,Hospitality and Tourism Management,common use
+MBA,Human Resource Management,common use
+MBA,Information Technology,common use
+MBA,International Business,common use
+MBA,Marketing,common use
+MBA,Operations Management,common use
+MBA,Travel and Tourism,common use
+MBBS,Medicine,common use
+MCA,Computer Applications,common use
+MMM,Marketing,common use
+MMS,Business Analytics,common use
+MMS,Finance,common use
+MMS,Hospitality and Tourism Management,common use
+MMS,Human Resource Management,common use
+MMS,Information Technology,common use
+MMS,International Business,common use
+MMS,Marketing,common use
+MMS,Operations Management,common use
+MMS,Travel and Tourism,common use
+MSW,Social Work,common use
+PGDM,Business Analytics,common use
+PGDM,Finance,common use
+PGDM,Hospitality and Tourism Management,common use
+PGDM,Human Resource Management,common use
+PGDM,Information Technology,common use
+PGDM,International Business,common use
+PGDM,Marketing,common use
+PGDM,Operations Management,common use
+PGDM,Travel and Tourism,common use
+Ph.D,Accounting and Finance,rule: Ph.D accepts any branch (Q3)
+Ph.D,Aeronautical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Aerospace Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Agricultural Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Agriculture,rule: Ph.D accepts any branch (Q3)
+Ph.D,Animation and Multimedia,rule: Ph.D accepts any branch (Q3)
+Ph.D,Architecture,rule: Ph.D accepts any branch (Q3)
+Ph.D,Artificial Intelligence,rule: Ph.D accepts any branch (Q3)
+Ph.D,Artificial Intelligence and Data Science,rule: Ph.D accepts any branch (Q3)
+Ph.D,Artificial Intelligence and Machine Learning,rule: Ph.D accepts any branch (Q3)
+Ph.D,Automobile Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Banking and Insurance,rule: Ph.D accepts any branch (Q3)
+Ph.D,Biochemistry,rule: Ph.D accepts any branch (Q3)
+Ph.D,Biomedical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Biotechnology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Botany,rule: Ph.D accepts any branch (Q3)
+Ph.D,Business Analytics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Chemical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Chemistry,rule: Ph.D accepts any branch (Q3)
+Ph.D,Civil Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Communication Design,rule: Ph.D accepts any branch (Q3)
+Ph.D,Computer Applications,rule: Ph.D accepts any branch (Q3)
+Ph.D,Computer Science,rule: Ph.D accepts any branch (Q3)
+Ph.D,Computer Science and Business Systems,rule: Ph.D accepts any branch (Q3)
+Ph.D,Computer Science and Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Cyber Security,rule: Ph.D accepts any branch (Q3)
+Ph.D,Data Science,rule: Ph.D accepts any branch (Q3)
+Ph.D,Dental Surgery,rule: Ph.D accepts any branch (Q3)
+Ph.D,Economics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Education,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electrical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electrical and Electronics Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics and Communication Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics and Computer Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics and Instrumentation Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Electronics and Telecommunication Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,English,rule: Ph.D accepts any branch (Q3)
+Ph.D,Environmental Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Fashion Design,rule: Ph.D accepts any branch (Q3)
+Ph.D,Fashion Technology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Finance,rule: Ph.D accepts any branch (Q3)
+Ph.D,Food Technology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Geography,rule: Ph.D accepts any branch (Q3)
+Ph.D,History,rule: Ph.D accepts any branch (Q3)
+Ph.D,Hospitality and Tourism Management,rule: Ph.D accepts any branch (Q3)
+Ph.D,Hotel Management and Catering Technology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Human Resource Management,rule: Ph.D accepts any branch (Q3)
+Ph.D,Industrial Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Industrial and Production Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Information Science and Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Information Technology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Instrumentation Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Instrumentation and Control Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Interior Design,rule: Ph.D accepts any branch (Q3)
+Ph.D,International Business,rule: Ph.D accepts any branch (Q3)
+Ph.D,Internet of Things,rule: Ph.D accepts any branch (Q3)
+Ph.D,Journalism and Mass Communication,rule: Ph.D accepts any branch (Q3)
+Ph.D,Law,rule: Ph.D accepts any branch (Q3)
+Ph.D,Manufacturing Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Marine Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Marketing,rule: Ph.D accepts any branch (Q3)
+Ph.D,Mathematics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Mechanical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Mechatronics Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Medicine,rule: Ph.D accepts any branch (Q3)
+Ph.D,Metallurgical Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Metallurgical and Materials Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Microbiology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Microelectronics and VLSI,rule: Ph.D accepts any branch (Q3)
+Ph.D,Mining Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Nursing,rule: Ph.D accepts any branch (Q3)
+Ph.D,Operations Management,rule: Ph.D accepts any branch (Q3)
+Ph.D,Petroleum Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Pharmacy,rule: Ph.D accepts any branch (Q3)
+Ph.D,Physics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Political Science,rule: Ph.D accepts any branch (Q3)
+Ph.D,Product Design,rule: Ph.D accepts any branch (Q3)
+Ph.D,Production Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Psychology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Robotics and Automation,rule: Ph.D accepts any branch (Q3)
+Ph.D,Social Work,rule: Ph.D accepts any branch (Q3)
+Ph.D,Sociology,rule: Ph.D accepts any branch (Q3)
+Ph.D,Software Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Statistics,rule: Ph.D accepts any branch (Q3)
+Ph.D,Statistics and Data Science,rule: Ph.D accepts any branch (Q3)
+Ph.D,Textile Design,rule: Ph.D accepts any branch (Q3)
+Ph.D,Textile Engineering,rule: Ph.D accepts any branch (Q3)
+Ph.D,Travel and Tourism,rule: Ph.D accepts any branch (Q3)
+Ph.D,Zoology,rule: Ph.D accepts any branch (Q3)
+Pharm.D,Pharmacy,common use

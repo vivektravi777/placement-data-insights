@@ -1,0 +1,41 @@
+degree,full_name,degree_level,program_group,source,source_ref,note,verified
+B.Tech,Bachelor of Technology,Bachelor,Engineering,UGC Specification of Degrees 2014,60,,yes
+B.E.,Bachelor of Engineering,Bachelor,Engineering,UGC Specification of Degrees 2014,62,,yes
+M.Tech,Master of Technology,Master,Engineering,UGC Specification of Degrees 2014,61,,yes
+M.E.,Master of Engineering,Master,Engineering,UGC Specification of Degrees 2014,63,"Spelling 'me' left out: too short, reads as a word",yes
+Diploma (Engineering),Diploma in Engineering,Diploma,Engineering,AICTE APH 2019-20 App. 2.1,,Q4: group Engineering puts diploma holders into branch comparisons,yes
+Ph.D,Doctor of Philosophy,Doctorate,Other,UGC Specification of Degrees 2014,4,Q3: any subject; group Other,yes
+B.Arch,Bachelor of Architecture,Bachelor,Design,UGC Specification of Degrees 2014,64,Q2: group,yes
+M.Arch,Master of Architecture,Master,Design,UGC Specification of Degrees 2014,65,Q2: group. Spelling 'march' left out: reads as the month,yes
+BBA,Bachelor of Business Administration,Bachelor,Management,UGC Specification of Degrees 2014,34,,yes
+MBA,Master of Business Administration,Master,Management,UGC Specification of Degrees 2014,35,,yes
+BMS,Bachelor of Management Studies,Bachelor,Management,UGC Specification of Degrees 2014,36,,yes
+MMS,Master of Management Studies,Master,Management,UGC Specification of Degrees 2014,37,,yes
+PGDM,Post Graduate Diploma in Management,Master,Management,"AICTE (PGDM is AICTE-approved, not a UGC degree)",,Level Master kept from the current master,yes
+MMM,Masters in Marketing Management,Master,Management,common use,,Not in the UGC list; kept from the current master,yes
+BA,Bachelor of Arts,Bachelor,Arts and Science,UGC Specification of Degrees 2014,18,,yes
+MA,Master of Arts,Master,Arts and Science,UGC Specification of Degrees 2014,19,,yes
+B.Sc,Bachelor of Science,Bachelor,Arts and Science,UGC Specification of Degrees 2014,54,,yes
+M.Sc,Master of Science,Master,Arts and Science,UGC Specification of Degrees 2014,55,Spelling 'ms' left out: also Master of Surgery,yes
+B.Com,Bachelor of Commerce,Bachelor,Arts and Science,UGC Specification of Degrees 2014,32,,yes
+M.Com,Master of Commerce,Master,Arts and Science,UGC Specification of Degrees 2014,33,,yes
+BCA,Bachelor of Computer Applications,Bachelor,Arts and Science,UGC Specification of Degrees 2014,56,Q1: group,yes
+MCA,Master of Computer Applications,Master,Arts and Science,UGC Specification of Degrees 2014,57,Q1: group (Other today),yes
+BSW,Bachelor of Social Work,Bachelor,Arts and Science,UGC Specification of Degrees 2014,20,,yes
+MSW,Master of Social Work,Master,Arts and Science,UGC Specification of Degrees 2014,21,,yes
+B.Des,Bachelor of Design,Bachelor,Design,UGC Specification of Degrees 2014,70,,yes
+M.Des,Master of Design,Master,Design,UGC Specification of Degrees 2014,71,,yes
+B.F.Tech,Bachelor of Fashion Technology,Bachelor,Design,"UGC 2014, 4th amendment 2022",134,,yes
+B.Pharm,Bachelor of Pharmacy,Bachelor,Other,UGC Specification of Degrees 2014,109,,yes
+M.Pharm,Master of Pharmacy,Master,Other,UGC Specification of Degrees 2014,108,,yes
+Pharm.D,Doctor of Pharmacy,Master,Other,UGC Specification of Degrees 2014,107,Level Master as printed by UGC (6-year course),yes
+D.Pharm,Diploma in Pharmacy,Diploma,Other,Pharmacy Council of India (not a UGC degree),,Kept from the current master,yes
+MBBS,Bachelor of Medicine and Bachelor of Surgery,Bachelor,Other,UGC Specification of Degrees 2014,73,,yes
+BDS,Bachelor of Dental Surgery,Bachelor,Other,UGC Specification of Degrees 2014,85,,yes
+LLB,Bachelor of Law,Bachelor,Other,UGC Specification of Degrees 2014,29,,yes
+LLM,Master of Law,Master,Other,UGC Specification of Degrees 2014,30,,yes
+BA LLB,Bachelor of Arts and Bachelor of Law (integrated),Bachelor,Other,common use,,Integrated 5-year law degree; not a separate UGC row,yes
+B.Ed,Bachelor of Education,Bachelor,Other,UGC Specification of Degrees 2014,24,Spelling 'bed' left out: reads as a word,yes
+M.Ed,Master of Education,Master,Other,UGC Specification of Degrees 2014,26,Spelling 'med' left out: would catch 'med lab' texts,yes
+BHMCT,Bachelor of Hotel Management and Catering Technology,Bachelor,Management,UGC Specification of Degrees 2014,50,Q5: group,yes
+B.Voc,Bachelor of Vocation,Bachelor,Other,UGC Specification of Degrees 2014,72,No branch link: every B.Voc pair is asked,yes

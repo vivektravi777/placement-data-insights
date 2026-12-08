@@ -1,7 +1,7 @@
 # Handoff: build skill-fixer F02, F03, F05 to F15
 
 Status: OPEN (gate cleared 2026-12-08: INS0001 run complete, P79)
-Written: 2026-12-08, from the output and master review thread; updated 2026-12-08 after batches 1 and 2 (P79 to P81)
+Written: 2026-12-08, from the output and master review thread; updated 2026-12-08 after batches 1 to 4 part 1 and the F03 data step (P79 to P84)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Full detail of every fix: `docs/skill-fixer.md` (F05 to F15 written in that thread). This file is masked.
 
@@ -38,6 +38,10 @@ Build thread (P79 to P81, popup choices):
 - Batch 4 (P83): F02 "<=10 rows per sheet", "Add seen_in column"; F03 group "Degree"; order "F02 now, then F03 here".
 - After F02: "Commit now"; F03 scope "Core set" (~40 common UG/PG degrees, AICTE engineering branches, common
   non-engineering majors); proposal place "docs/f03-proposal/" (CSVs + short README, in git); "Hand off, fresh thread".
+- F03 data (P84): Q1 BCA and MCA group "Arts and Science"; Q2 B.Arch and M.Arch "Design"; Q3 Ph.D "Other, any branch";
+  Q4 engineering Diploma "Engineering"; Q5 BHMCT "Management"; Q6 "Rename, keep spelling" (Interior Design and
+  Decoration becomes Interior Design); review "Approve official, check rest"; common-use rows "Approve all";
+  then "Commit, then hand off".
 - Each batch: "Commit, then ..." (he chose the commit each time). After batch 2: "Commit, then hand off".
 
 ## 3. Done
@@ -54,6 +58,8 @@ Build thread (P79 to P81, popup choices):
       identical; ops log differs only in two answer-format texts and the pay README line. Committed ea254d8.
 - [x] Batch 4 part 1, F02 = raw-data-cleanup 4.2.0 (D96). 201 tests OK; upload identical; review_queue gains
       `seen_in`, sector rows gain their first file. Committed (see git log).
+- [x] F03 part a+b, data (P84): `docs/f03-proposal/` = 40 degrees, 91 branches, 137 degree + 193 branch spellings,
+      465 degree-branch pairs, README (sources, Q1-Q6 with his rulings). All rows `verified=yes`. Master untouched.
 
 ## 4. Next (in order)
 
@@ -71,6 +77,11 @@ Build thread (P79 to P81, popup choices):
    The group source is settled: degree (P83). Scope: core set. Output: `docs/f03-proposal/` (standard degrees,
    standard branches, spellings, degree-branch link, README). Master untouched until he confirms. AI-researched
    values are proposals: he confirms each list. Mark each row's source (UGC / AICTE / common use).
+   [x] Data confirmed (P84). NEXT = F03 part c: read the code (`scripts/master.py` lists and headers,
+   `scripts/clean.py` `read_program`, `scripts/decide.py` degree/branch answers about line 300, `pipeline.py`
+   `ask_program` line 288), and judge F03 "Final fix" steps 1, 3, 4, 5 (`docs/skill-fixer.md` F03) against the
+   confirmed data. Show each code change with its cost; he rules each; build through skill-creator; tests in
+   `tests/master/` too; demo compare; D-entry; CHANGELOG; then commit on his word (part d).
 5. Batch 5, F15: delete `skills/raw-data-cleanup-workspace/` `skill-snapshot/` and `step-01` to `step-15`, then
    `step-16` once batch 1 is proven. Not recoverable: ask him before deleting.
 6. After all batches: a fresh thread verifies (R5 step 5). Then rerun INS0001 (pass 1, since F11 adds a
@@ -105,6 +116,9 @@ Per batch: skill-creator (D78); `CHANGELOG.md` line; D-entry; tests rerun and re
 
 ## 5. Files touched
 
+P84: `docs/f03-proposal/` (new, 6 files), `docs/prompts.md` (P84), this file: committed together on his word.
+
+
 | File | Committed? |
 |---|---|
 | `docs/skill-fixer.md` (F05 to F15, notes, one correction) | No: Claude commits on his word |
@@ -123,6 +137,17 @@ No code, skill file, master list or setup was changed in the review thread.
 - F08: does Univariety's platform accept extra columns, and how does it identify a company? A question for Univariety.
 
 ## 7. Do NOT assume
+
+- F03 data: the proposal CSVs are in a NEW 5-file layout (degrees with no spellings, separate alias lists, link list).
+  Today's master and code still use the old 2-file layout (`degrees.csv` = alias,degree,level,group). Mapping one to
+  the other is part c, not done.
+- The proposal's spellings were made by rule (dots, spaces, spaced initials, "and" dropped, "engg"), not read from a
+  source. Spellings `me`, `bed`, `med`, `march`, `ms` and short codes (`cse`, `hr`, `iot`) were left out on purpose.
+- The build script that made the CSVs was in the session scratchpad and is not kept. Edit the CSVs directly.
+- Not read: the 2026 fifth UGC amendment (33 new degrees); AICTE's 2023-24 course-name appendix (2019-20 used).
+- Q6 renames an INS0001 branch value (Interior Design and Decoration -> Interior Design): its rerun output changes there.
+- `docs/f03-proposal/` holds only general rows. INS0001's own branch spellings (`ee`, `comp`, ...) stay per institute
+  and must move over at build time.
 
 - Tests now run plainly (`python -m unittest discover -s tests`); the step-16 harness is no longer needed. A change to
   a master list's columns must be made in `tests/master/` too (a test checks the headings).

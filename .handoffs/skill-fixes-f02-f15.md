@@ -1,6 +1,6 @@
 # Handoff: build skill-fixer F02, F03, F05 to F15
 
-Status: OPEN (waiting: starts after the INS0001 run is complete)
+Status: OPEN (gate cleared 2026-12-08: INS0001 run complete, P79)
 Written: 2026-12-08, from the output and master review thread
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Full detail of every fix: `docs/skill-fixer.md` (F05 to F15 written in that thread). This file is masked.
@@ -39,7 +39,7 @@ reported after each batch and Vivek's OK before the next.
 
 ## 4. Next (in order)
 
-0. Gate: the INS0001 run is complete (`.handoffs/first-shared-run-ins0001.md`, round 6). Rule P60: fixes start only
+0. [x] Gate cleared (P79): the INS0001 run is complete (`.handoffs/first-shared-run-ins0001.md`, round 6). Rule P60: fixes start only
    after the run is complete. Do not start batch 1 before he says the run is done.
 1. Batch 1, F14: starter master in `tests/master/`; tests copy it. Done = `python -m unittest discover -s tests`
    gives 192 OK with no harness. Touches `tests/` only, not the skill.
@@ -52,6 +52,30 @@ reported after each batch and Vivek's OK before the next.
 5. Batch 5, F15: delete `skills/raw-data-cleanup-workspace/` `skill-snapshot/` and `step-01` to `step-15`, then
    `step-16` once batch 1 is proven. Not recoverable: ask him before deleting.
 6. After all batches: a fresh thread verifies (R5 step 5). Then rerun INS0001 pass 2 so the upload has the new columns.
+
+### Later: carried from `.handoffs/first-shared-run-ins0001.md` (run DONE, file deleted P79; in git history)
+
+- S-3: noisy pair checks (look-alike company pairs). Run suggestion, not agreed.
+- The dashboard (part 3).
+- Submission: regroup the Part 1 issue list by type and into auto / flag / refuse; the four written answers.
+- Three check-8 suspicions, never acted on: `23-24` in a pay column reads as a range; `600000 per month` reads as
+  72 LPA; `12-2023` raises a range question before it is held.
+- Claude's own details he can overturn: 200 LPA ceiling, 0.5 LPA floor (D44); a monthly unit wins over the 100000
+  rule; an exact footer word is always held (D45); the tool stops on one institute ID with two names.
+- Step-14 verify findings 2 to 5 (low, not approved): (2) a not-a-company employer shows sector Unknown in placements
+  but blank in company_summary; (3) role / sector items say `suggested_by=ai` with no suggestion; (4) the AI refusal
+  message on a confirm item is confusing, and an AI's reason stays in `companies.note` after a person verifies;
+  (5) no test for step 1's no-change claim.
+- `decide.py held --decision unknown` prints `SAVED ... -> (blank)`; the decision is right, only the message misleads.
+- `undo` works only inside the run that made the answer.
+- 8 sectors left Unknown because the name could not be verified; the raw data mixes real and made-up names (P72):
+  never propose a sector, rename or merger for an unverified name.
+- `Adhani Groups` is its own company (his ruling); never merge it into the Adani group.
+- INS0001 AI-signed values: count given as 3,026 and 3,061 in the old file, never recounted.
+- For Univariety: their own institute IDs? Official meaning of `(P)` and `(I+PPO)`? Does the upload accept text
+  `Unknown` in a year column (F01 assumes yes)?
+- Open for him: program group source for F03 (degree or branch), asked at the F03 data step. His question "which row
+  showed 'Own startup' as Company?" was not found in that run.
 
 Per batch: skill-creator (D78); `CHANGELOG.md` line; D-entry; tests rerun and reported; demo outputs compared on
 `samples/`; stop for his OK.
@@ -68,9 +92,7 @@ No code, skill file, master list or setup was changed in the review thread.
 ## 6. Open questions for him
 
 - F05: when the file does not say which pay belongs to which company, Claude proposed "in the order written". Not ruled.
-- F07 against round 6: he ruled "leave as is, label it" for the AI-signed values. The INS0001 handoff's round 6 is
-  "confirm the AI-signed values (3,026), or decide who in ops does it". Does his F07 ruling close round 6, or does
-  round 6 still run?
+- [answered P79] F07 closes round 6: popup "F07 closes it (Recommended)".
 - F12: how a person confirms a new sector (Claude proposed a `new:` prefix), and whether the AI may add a new
   sector or role family at all.
 - F06: why his `alumni_clean` showed many `Unknown`. The output workbook was never opened in the review.

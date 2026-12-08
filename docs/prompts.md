@@ -1172,3 +1172,11 @@ So we built the skill and we run a first uh, cleanup process also that inside th
 ```
 
 Claude read the three handoffs, the repo and the run's output folder without changing anything, and reported: ready for review; all three handoffs still said OPEN because none had been put to him for deletion. Popups: handoff files -> "Delete 2, keep run file (Recommended)"; `.agents/` and `AGENTS.md` -> "Update and commit". Claude carried the leftovers of the two older handoffs into `.handoffs/first-shared-run-ins0001.md`, deleted the two files, and rebuilt `AGENTS.md` from today's `CLAUDE.md` (a folder-map line for `.agents/` added to both). Review findings will be logged in `docs/skill-fixer.md` from F05, which reopens the list closed in P60.
+
+**P79** (2026-12-08)
+
+```text
+continue the handoff first-shared-run-ins0001
+```
+
+Claude read the handoff back. "Next 1" (his output review, P78) had been done in the review thread that wrote F05 to F15 in `docs/skill-fixer.md`. Popup on round 6 (the AI-signed sector, role and seniority values): "F07 closes it (Recommended)". The values stay in the upload, labelled unverified in `run_summary` (F07), and are never called checked. The INS0001 run is complete, which opens the gate for the skill-fixer batches (`.handoffs/skill-fixes-f02-f15.md`). The handoff gave the count two ways (3,026 and 3,061); it was not recounted.

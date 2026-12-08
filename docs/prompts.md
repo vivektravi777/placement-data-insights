@@ -1219,3 +1219,20 @@ Claude read the handoff back and counted what is left: F03 (proposal, his review
 Popups: Q1 BCA and MCA group -> "Arts and Science (Recommended)"; Q2 B.Arch and M.Arch -> "Design (Recommended)"; Q3 Ph.D -> "Other, any branch (Recommended)"; Q4 engineering Diploma -> "Engineering (Recommended)". All four as proposed; the CSVs already carry them.
 Popups: Q5 BHMCT -> "Management (Recommended)"; Q6 -> "Rename, keep spelling (Recommended)"; review -> "Approve official, check rest (Recommended)". UGC and AICTE rows in `degrees.csv` and `branches.csv` set `verified=yes`; `common use` rows shown to him for checking.
 Popup: common-use rows (3 degrees, 49 branches, their pairs) -> "Approve all (Recommended)". Every row in `docs/f03-proposal/` is now `verified=yes`; the master is still untouched. Next: judge which F03 code steps are still needed.
+
+**P85** (2026-12-08)
+
+```text
+continue the handoff skill-fixes-f02-f15
+```
+
+```text
+How many parts are there in pending to execute? I want to wind up that assignment. So what is the current state where I can stop?
+```
+
+```text
+You do the submission write-up, you let me know if it's all right, good to go. So then let's to commit and the push. Then I will do a review separately. so let me know if anything will get the break of that extraction of data to get a upload ready file. That's it. I want to know.
+```
+
+Claude counted what was left (F03 part c+d, F15, a fresh-thread verify, the INS0001 rerun, plus the submission) and read the brief (`APM_Assignment_Task_Placement_Insights.pdf`). Tests: 201 OK. Pass 1 on the sample files against a scratch copy of the live master ran cleanly; the live master was not touched. Wrote `SUBMISSION.md` (four answers, issues grouped by type, before/after from the made-up demo, auto / flag / refuse table, prompts, demo) and fixed stale lines in `README.md`. F03 part c+d and F15 parked as open work.
+Popups: Q1 tool -> "Claude Code + Codex"; Q3 who spotted the parent / subsidiary merge -> "I spotted it"; next -> "Apply, commit, push (Recommended)"; fix handoff -> "Keep OPEN, mark parked (Recommended)".

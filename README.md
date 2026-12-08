@@ -14,8 +14,8 @@ whatever layout each institute sends.
 | Part | State |
 |---|---|
 | Data audit (Part 1) | Done. Script and issue list in `case-study/` |
-| Clean-up skill | Built and tested on made-up files. First real run not done yet |
-| Dashboard | Not started |
+| Clean-up skill | Version 4.2.0. Run on the assignment files (run INS0001, every row balance line OK). 201 tests on made-up files |
+| Dashboard | Not started (optional part) |
 
 ## The skill is the tool
 
@@ -29,7 +29,7 @@ skills/raw-data-cleanup/
   requirements.txt   xlrd (only for old .xls files)
   references/        answer formats for the review sitting
   scripts/           the code (pipeline.py, decide.py, layout.py, clean.py, ...)
-  master/            18 CSV lists: fixed rules + everything past sittings have taught it
+  master/            20 CSV lists: fixed rules + everything past sittings have taught it
 ```
 
 What it does:
@@ -120,7 +120,7 @@ pass 1 again. Never edit the master lists by hand.
 
 | Guard | What it does | Limit |
 |---|---|---|
-| Rule in `SKILL.md` | During a run the AI never edits `SKILL.md`, `scripts/`, or the fixed rule files (`placeholders`, `seniority_rules`, `salary_bands`, `settings`, `sectors`, `role_families`, `offer_tags`, `founder_titles`) | An instruction, not a lock |
+| Rule in `SKILL.md` | During a run the AI never edits `SKILL.md`, `scripts/`, or the fixed rule files (`placeholders`, `seniority_rules`, `salary_bands`, `sectors`, `role_families`, `offer_tags`, `founder_titles`) | An instruction, not a lock |
 | `suggestions` sheet | A script bug, wrong rule or missing case is written down (what went wrong, example row, exact change, risk). At the end the skill asks "Apply this change?" one item at a time | Nothing is applied without the owner's yes |
 | `.claude/settings.json` | Claude Code asks before any Edit or Write to those files | Covers the edit tools only, not a shell command; and only in this repo, not in a bare copy of the skill folder |
 | `CHANGELOG.md` | Version number; every approved change adds a line (date, what, why, which run found it). Tests are rerun and the result reported before a push | - |
@@ -142,8 +142,9 @@ asked again, for anyone who pulls the repo.
 | Two people learned at the same time | `.gitattributes` keeps both people's rows; an exact repeat is read once |
 | A private run | Uses its own copy of the lists in the output folder; nothing reaches the repo |
 
-This submission's own run on the assignment files is a private run, so no institute or
-company name from them is in this repo.
+This submission's own run on the assignment files was a shared run (decision D68): the
+company names it confirmed are in `master/`. The raw files and the output workbooks are not
+in this repo.
 
 ## Tests
 

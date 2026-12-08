@@ -1,6 +1,8 @@
 # Handoff: build skill-fixer F02, F03, F05 to F15
 
-Status: OPEN (gate cleared 2026-12-08: INS0001 run complete, P79)
+Status: OPEN, PARKED 2026-12-08 (P85): Vivek wound up the assignment with `SUBMISSION.md`. F03 part c+d, F15,
+the fresh-thread verify and the INS0001 rerun are not done; resume from "Next 4" if the work restarts.
+(Gate cleared 2026-12-08: INS0001 run complete, P79)
 Written: 2026-12-08, from the output and master review thread; updated 2026-12-08 after batches 1 to 4 part 1 and the F03 data step (P79 to P84)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Full detail of every fix: `docs/skill-fixer.md` (F05 to F15 written in that thread). This file is masked.

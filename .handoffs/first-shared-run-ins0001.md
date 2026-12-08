@@ -1,7 +1,8 @@
 # Handoff: first shared run, institute INS0001
 
 Status: OPEN
-Written: 2026-12-07, updated 2026-12-08 (F04 built; pairs merged; names cleaned; master committed)
+Written: 2026-12-07, updated 2026-12-08 (F04 built; pairs merged; names cleaned; master committed; the two
+older handoffs closed and their leftovers carried in here, P78)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Real paths, run folder and names: `private/jcet_run_paths.md` (git-ignored). This file is masked.
 
@@ -58,8 +59,33 @@ pass 2, report, commit master.
 
 ## 4. Next (in order)
 
-1. Round 6: confirm the AI-signed values (3,026), or decide who in ops does it.
-2. S-3 (noisy pair checks), F02, F03; then the dashboard (part 3).
+1. Vivek's review of the output workbooks (P78): each finding is a tool problem (logged in
+   `docs/skill-fixer.md` as F05 onward, fixed only on his yes), a data problem, or explained to him.
+2. Round 6: confirm the AI-signed values (3,026), or decide who in ops does it.
+3. S-3 (noisy pair checks), F02, F03; then the dashboard (part 3).
+
+### Carried over from the two closed handoffs (P78; the files are in git history)
+
+From `placement-cleanup-tool-build.md` (first build, shipped):
+
+- Three suspicions from check 8, never acted on: `23-24` in a pay column reads as a range; `600000 per month`
+  reads as 72 LPA; `12-2023` raises a range question before it is held.
+- Claude's own details he can overturn: 200 LPA ceiling, 0.5 LPA floor (D44); a monthly unit wins over the
+  100000 rule; an exact footer word is always held (D45); the tool stops on one institute ID with two names.
+- For the submission: regroup the Part 1 issue list by type and into auto / flag / refuse, as the brief asks;
+  the four written answers; the dashboard.
+- For Univariety (not him): do they have their own institute IDs? What do `(P)` and `(I+PPO)` mean officially?
+
+From `skill-fixes-after-first-run.md` (15-step fix plan, all steps done):
+
+- Step 14 verify findings 2 to 5, low, not approved: (2) a not-a-company employer shows sector Unknown in
+  placements but blank in company_summary; (3) role / sector items say `suggested_by=ai` with no suggestion;
+  (4) the AI refusal message on a confirm item is confusing, and an AI's reason stays in `companies.note`
+  after a person verifies; (5) no test for step 1's no-change claim.
+- His question: which row showed "Own startup" as Company? Not found in that run ("Own Company" -> unknown,
+  "Stealth Startup" -> company).
+- `undo` works only inside the run that made the answer; an Unknown or a removal saved in an earlier run
+  cannot be reopened except by an owner-approved change.
 
 ## 5. Files touched
 
@@ -81,7 +107,8 @@ pass 2, report, commit master.
 
 ## 7. Do NOT assume
 
-- The upload in the output folder is NOT final: TCS / LTI / JP Morgan are each still split in two.
+- The three split pairs (S-2) are merged in the current upload (written 2026-12-08, F04). The upload is still not
+  final: round 6 is open.
 - `python -m unittest` from the repo root now gives 7 failures and 1 error: the tests copy the live master, which holds this
   run's real data. Use the step-16 harness (`skills/raw-data-cleanup-workspace/step-16/run_tests.py`) (committed master from before the run) until the tests stop
   copying the live master. That fix is a candidate suggestion, not agreed.
@@ -94,4 +121,6 @@ pass 2, report, commit master.
 - The 3,061 Claude-signed values are used in the upload but unverified; never call them checked.
 - The raw data mixes real and made-up company names (Vivek, P72: assignment data, not fully accurate). Never propose a
   sector, rename or merger for a name that cannot be verified as a real firm; mark it "could not verify".
-- `.agents/` and `AGENTS.md` are untracked and not from this thread; leave them out of commits.
+- `AGENTS.md` is the Codex copy of `CLAUDE.md` (his P78 choice: "Update and commit"). A rule changed in one
+  must be changed in the other.
+- A sector, role or seniority he finds wrong in the review may be an unconfirmed AI value (round 6), not a tool bug.

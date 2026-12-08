@@ -79,6 +79,7 @@ companies where alumni work.
 | `skills/raw-data-cleanup-workspace/` | Skill-creator snapshots, compares and eval runs per fix step (ignored) |
 | `.handoffs/` | One handoff file per task between threads |
 | `.claude/` | Pointer that makes `/raw-data-cleanup` available here; `settings.json` asks before edits to the skill |
+| `.agents/` | The same pointer for Codex; `AGENTS.md` is the Codex copy of `CLAUDE.md` and must say the same |
 | `tests/` | Tests (run against the skill's scripts) and the sample builder |
 | `samples/` | Made-up input files; `samples/demo_output/` is ignored |
 | `docs/` | Design, output structure, prompt log, decisions |

@@ -1,21 +1,21 @@
-# Placement Data -> Insights
+# Placement data clean-up
 
-Univariety APM take-home assignment.
+Turns an institute's raw placement and alumni files into clean, upload-ready data, plus a
+log the ops team can check line by line.
 
-## Goal
+## What it is for
 
-Turn messy institute placement and alumni files into clean, upload-ready data: top
-recruiters, roles, sectors, salary bands, and untapped companies where alumni work. The
-clean-up must be repeatable by an ops team across 40+ institutes with little supervision,
-whatever layout each institute sends.
+Institutes send placement and alumni files in their own layouts: title rows, merged
+headings, one sheet per year, pay in rupees or LPA, the same company spelled five ways.
+This tool reads any of them and produces one standard workbook for the platform, so the
+data can show top recruiters, roles, sectors, salary bands, and companies where alumni
+work but the campus does not recruit.
 
-## Status
+It is built for an ops team running many institutes with little supervision:
 
-| Part | State |
-|---|---|
-| Data audit (Part 1) | Done. Script and issue list in `case-study/` |
-| Clean-up skill | Version 4.2.0. Run on the assignment files (run INS0001, every row balance line OK). 201 tests on made-up files |
-| Dashboard | Not started (optional part) |
+- What is certain is done by code, the same way every time.
+- What is unclear becomes a question for a person. Nothing is guessed.
+- Every answer is saved, so the same question is never asked twice, for anyone.
 
 ## The skill is the tool
 
@@ -24,7 +24,7 @@ installs only that folder can run it.
 
 ```
 skills/raw-data-cleanup/
-  SKILL.md           what the AI follows, step by step
+  SKILL.md           what the AI follows, step by step, and what it must never do
   CHANGELOG.md       version and every approved change
   requirements.txt   xlrd (only for old .xls files)
   references/        answer formats for the review sitting
@@ -56,22 +56,23 @@ Needs Python 3.10 or later. One package, only for old `.xls` files:
 pip install -r skills/raw-data-cleanup/requirements.txt
 ```
 
-1. Open this repo in Claude Code.
+1. Open this repo in Claude Code (or Codex: `AGENTS.md` and `.agents/` hold the same setup).
 2. Type `/raw-data-cleanup`.
 3. Give it: your name, the institute's name, which files are placement files and which
-   are alumni files (full paths; keep real files in a folder outside this repo, for example `<your folder>/<placements>.xlsx`), and whether the
-   run is **private** (names must not be saved into the repo's lists) or **shared**.
+   are alumni files (full paths; keep real files in a folder outside this repo, for
+   example `<your folder>/<placements>.xlsx`), and whether the run is **private** (names
+   must not be saved into the repo's lists) or **shared**.
 4. It runs pass 1, walks you through the review sitting one question at a time, and offers
    pass 2 when nothing is pending.
 
 **Where outputs appear:** in an `output` folder next to your input files, one folder per
-run. Never inside the skill.
+institute. Never inside the skill.
 
 ```
-<your folder>/<placements>.xlsx                      your input
-<your folder>/output/<run_id>/upload_<run_id>.xlsx   for the platform
-<your folder>/output/<run_id>/ops_log_<run_id>.xlsx  for ops
-<your folder>/output/master/                         private run only: this run's own copy of the lists
+<your folder>/<placements>.xlsx                                      your input
+<your folder>/output/<Institute Name>/upload_<run_id>.xlsx           for the platform
+<your folder>/output/<Institute Name>/ops_log_<run_id>.xlsx          for ops
+<your folder>/output/<Institute Name>/work/<run_id>/                 working files of the run
 ```
 
 Keep real files in a folder outside this repo: then neither they nor their outputs can be
@@ -80,7 +81,7 @@ committed. Inside the repo, any folder named `output` is ignored by git.
 | Workbook | Sheets |
 |---|---|
 | `upload_<run_id>.xlsx` | `placements_clean`, `alumni_clean`, `company_summary`, `batch_summary` |
-| `ops_log_<run_id>.xlsx` | `README`, `run_summary`, `row_balance`, `before_after`, `column_mapping`, `held_rows`, `review_queue`, `change_log`, `audit`, `suggestions` |
+| `ops_log_<run_id>.xlsx` | `README`, `run_summary`, `row_balance`, `before_after`, `column_mapping`, `held_rows`, `review_queue`, `company_combining`, `identical_rows`, `change_log`, `audit`, `suggestions` |
 
 How to check a run:
 
@@ -88,6 +89,7 @@ How to check a run:
 |---|---|
 | Was any row lost? | `row_balance`: one line per file and sheet (rows in, out, waiting, held, out of scope, kept out, left out, merged). Every line must say `OK`. A refused file says `NOT READ` with the reason |
 | What did the tool change? | `before_after`: a few raw rows next to their clean rows. `change_log`: every changed value |
+| Which company spellings were joined? | `company_combining`: every raw spelling, the company it became, and who decided |
 | What is still open? | `review_queue` and `held_rows` |
 | Is the tool itself wrong somewhere? | `suggestions` |
 
@@ -95,9 +97,12 @@ Rules worth knowing:
 
 - Every pay ends in LPA. A number of 100000 or more is rupees per year; a smaller number
   with no unit is asked, never assumed. Text like `1 year` or `6 -` is held, never read.
-- One placement row = one placed student. Identical rows are kept.
+- One placement row = one placed student. Rows that are identical inside one sheet are
+  shown to the ops person as one summary question (every group listed in `identical_rows`):
+  keep all (suggested) or keep one per group.
 - **One year in two files or sheets:** the tool stops and asks: keep both, keep one, or
   merge (a record in both counts once).
+- A company cell with `Others`, `NA`, `Freelancer` or `Self employed` names no employer.
 - A pay typed in the sitting must fit the LPA range too (0.5 to 200); outside it the tool
   asks again.
 
@@ -142,14 +147,13 @@ asked again, for anyone who pulls the repo.
 | Two people learned at the same time | `.gitattributes` keeps both people's rows; an exact repeat is read once |
 | A private run | Uses its own copy of the lists in the output folder; nothing reaches the repo |
 
-This submission's own run on the assignment files was a shared run (decision D68): the
-company names it confirmed are in `master/`. The raw files and the output workbooks are not
-in this repo.
+The lists already hold the company names confirmed in earlier shared runs. Raw files and
+output workbooks are never in this repo.
 
 ## Tests
 
-Made-up files only (`samples/`). The tests run against the skill's own scripts and copy
-its `master/` to a temporary folder, so the real lists are never touched.
+Made-up files only (`samples/`). The tests copy a starter master from `tests/master/` to a
+temporary folder, so the real lists are never touched.
 
 ```
 python -m unittest discover -s tests -v
@@ -160,32 +164,33 @@ python -m unittest discover -s tests -v
 - One test keeps the two workbooks of a made-up demo run in `samples/demo_output/`
   (ignored by git), so there is always a fresh example to open.
 
-## The data audit (Part 1)
+## Optional: a quick data audit
 
 ```
 python case-study/audit.py --placement <your folder>/<placement>.xlsx --alumni <your folder>/<alumni>.csv
 ```
 
-Writes `private/issues_full.md` (real examples, private) and `case-study/issue_list.md`
-(masked, safe to share). It only reads the input files. Settings: `case-study/audit_config.json`.
+Lists the problems in a pair of raw files before any clean-up. Writes
+`private/issues_full.md` (real examples, private) and `case-study/issue_list.md` (masked,
+safe to share). It only reads the input files. Settings: `case-study/audit_config.json`.
+The skill never uses it.
 
-This is evidence from Part 1, not part of the tool. The skill never uses it.
-
-## Confirmed by Univariety
+## Conventions the tool follows
 
 - Alumni `Batch` = graduation year.
-- Placement sheet "2022-23" = graduating year 2023 (the later year).
-- No shared student ID: comparison only at company / branch / year level.
+- A placement sheet named "2022-23" = graduating year 2023 (the later year).
+- No shared student ID between placement and alumni files: comparison only at company /
+  branch / year level, never person to person.
 
 ## Folders
 
 | Folder | Holds |
 |---|---|
 | `skills/raw-data-cleanup/` | The skill: instructions, scripts, master lists, changelog |
-| `.claude/` | A pointer so `/raw-data-cleanup` works here, and the edit-permission rules |
-| `tests/` | Tests and the sample builder |
+| `.claude/`, `.agents/` | A pointer so `/raw-data-cleanup` works here, and the edit-permission rules |
+| `tests/` | Tests, the starter master and the sample builder |
 | `samples/` | Made-up input files |
-| `docs/` | Design, output structure, prompt log, decisions |
-| `case-study/` | Part 1 evidence, not part of the tool: the audit script, its settings, and the masked issue list it made |
+| `docs/` | Design, output structure, decisions |
+| `case-study/` | The optional data audit: script, settings, and a masked example issue list |
 | `dashboard/` | Dashboard (not started) |
-| `private/` | Part 1 full issue list with real values (not committed) |
+| `private/` | Full audit output with real values (not committed) |

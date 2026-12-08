@@ -134,7 +134,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         counts[table][key] += n
         src = res.by_source.setdefault((table, row["file"], row.get("src", row["sheet"])), dict.fromkeys(KEYS, 0))
         src[key] += n
-    blank_values = m.placeholders.get("blank_value", set())
+    blank_values = m.no_company
     resolver = clean.CompanyResolver(m)
     seen_raw = {}
 
@@ -441,6 +441,80 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                         part["dropped"] = True
                         left_out(part, "Year %d: a person kept only '%s'" % (year, ans[len("keep_one: "):]), by, on)
     p_parts = [p for p in p_parts if not p.get("dropped")]
+
+    # ------------------------------------------------------------ identical placement rows inside one source
+    # Rows with the same raw cells (spaces trimmed, case ignored) in one file and sheet may be different students
+    # or one student typed twice. The tool cannot tell: one summary question per run, keep_all or keep_one.
+    # The raw cells are compared, so the count is known in pass 1. Later answers can only shrink a group (a removal,
+    # a year-overlap keep_one), never make a new one. Left out of the grouping: copies made from one cell of a counts
+    # sheet the person chose to expand (a cell of 12 is 12 students on purpose), and held rows a person released
+    # (each was decided on its own, and may now carry values the person typed).
+    same = {}           # (file, sheet, year, cells) -> [parts]
+    for part in p_parts:
+        row = part["row"]
+        if row.get("no_pay") or part.get("held_id"):
+            continue
+        cells = tuple(" ".join(x.split()).lower() for x in part["raw"])
+        same.setdefault((row["file"], row.get("src", row["sheet"]), part["year"], cells), []).append(part)
+    repeats = [(k, v) for k, v in same.items() if len(v) > 1]
+    res.identical = []  # the identical_rows sheet of the ops log
+    if repeats:
+        # the answer belongs to all the placement files of the run as they are: a changed file is asked again, while a
+        # later answer that leaves a file out does not bring the question back
+        files = sorted(name for table, name, _ in run.files if table == "placements")
+        key = short_hash("identical", *files, *[print_of.get(f, "") for f in files])
+        choices = ["keep_all", "keep_one"]
+        saved = [r for r in m.t["layout_answers"] if r["institute_id"] == inst and r["question_key"] == key]
+        ans = saved[0]["answer"] if saved else None
+        per_sheet = {}
+        for (file, sheet, year, cells), parts in repeats:
+            res.identical.append([file, sheet, year, " | ".join(parts[0]["raw"]), len(parts),
+                                  ", ".join(str(p["row"]["row"]) for p in parts)])
+            n = per_sheet.setdefault((file, sheet), [0, 0, []])
+            n[0], n[1] = n[0] + len(parts), n[1] + 1
+            n[2].extend(p["row"]["row"] for p in parts)
+        res.identical.sort(key=lambda r: (r[0], r[1], -r[4]))
+        rows_n, groups_n = sum(len(v) for _, v in repeats), len(repeats)
+        sizes = "; ".join("%s > %s: %d rows in %d groups" % (f, sh, a, b) for (f, sh), (a, b, _) in sorted(per_sheet.items()))
+        if ans not in choices:
+            top = sorted(repeats, key=lambda kv: -len(kv[1]))[:5]
+            run.item("identical_rows", ["identical"] + files, table="placements",
+                     where=[(f, sh, a, sorted(set(rs))) for (f, sh), (a, b, rs) in sorted(per_sheet.items())],
+                     raw_value="%d placement rows are identical to another row in the same sheet (%d groups). %s"
+                               % (rows_n, groups_n, sizes),
+                     rows_affected=rows_n, suggestion="keep_all",
+                     suggestion_reason=("keep_all: each row is a student, every row counts (recommended: with no "
+                                        "student ID, two students with the same branch, company and pay look the "
+                                        "same). keep_one: one row per group is kept, the others are left out. "
+                                        "Every group is listed in the identical_rows sheet"),
+                     samples=" / ".join("%s x%d" % (" | ".join(v[0]["raw"]), len(v)) for _, v in top),
+                     options=" | ".join(choices),
+                     store={"kind": "answer", "key": key, "question": "identical placement rows", "choices": choices})
+            for _, parts in repeats:
+                for part in parts:
+                    part["wait"] = True
+        else:
+            by, on = saved[0]["decided_by"], saved[0]["decided_on"]
+            run.note("Placements", "Identical rows in one sheet", rows_n,
+                     "%d groups. %s. Decision: %s (%s)" % (groups_n, sizes, ans, by))
+            if ans == "keep_one":
+                for _, parts in repeats:
+                    for i, part in enumerate(parts[1:], 2):
+                        part["dropped"] = True
+                        row = part["row"]
+                        tally("placements", row, "merged")
+                        # one source row can give records in several year columns: the year and the place in the
+                        # group keep each ID apart
+                        hid = short_hash(inst, part["year"], row["file"], row.get("src", row["sheet"]), row["row"], i, n=6)
+                        res.held.append({"held_id": "I-" + hid,
+                                         "table": "placements", "source_file": row["file"], "source_sheet": row["sheet"],
+                                         "source_row": row["row"], "raw_values": " | ".join(part["raw"]),
+                                         "hold_reason": "identical_left_out",
+                                         "to_release": "Change the answer to the identical-rows question (undo it, then decide again)",
+                                         "suggestion": "Identical to row %s of the same sheet; a person kept one row per group"
+                                                       % parts[0]["row"]["row"],
+                                         "decision": "left_out", "decided_by": by, "decided_on": on})
+        p_parts = [p for p in p_parts if not p.get("dropped")]
 
     # ------------------------------------------------------------ alumni, step A
     a_parts = []
@@ -878,7 +952,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                 "Extra spaces removed" if rule == "trimmed" else "Spelling known in the master", by="tool" if rule == "trimmed" else "master")
         raw_comp = tidy(row.get("company") or "")
         if "company" not in given and not cid and norm(raw_comp) and norm(raw_comp) in blank_values:
-            # "Others", "NA": a placeholder, not an employer. The row has no company, and says so here
+            # "Others", "NA", "Freelancer": a placeholder, not an employer. The row has no company, and says so here
             log("alumni", arid, "company", raw_comp, "", "company_placeholder",
                 "'%s' is a placeholder in master/placeholders.csv, not a company: no employer" % raw_comp, by="master")
         if "designation" not in given and role and role != s(row.get("designation")):
@@ -1027,6 +1101,7 @@ def save_pairs(run_dir, path):
 
 COMBINE_RULES = ("alias_from_master", "short_form_alias", "place_after_bar")
 COMBINING_COLS = ["run_id", "raw_spelling", "final_company", "company_id", "rows", "why", "decided_by"]
+IDENTICAL_COLS = ["source_file", "source_sheet", "graduating_year", "raw_values", "times", "source_rows"]
 
 
 def company_combining(res, state, decisions):
@@ -1213,6 +1288,7 @@ README = [
     ("before_after", "A few rows of each sheet as received (left of the arrow) next to the same rows as cleaned (right), then rows the tool changed. In pass 1 it holds only rows that are already settled."),
     ("suggestions", "Problems with the tool itself that a run found: what went wrong, an example row, the exact change proposed, and its risk. Nothing here is applied until the tool's owner says yes to that line."),
     ("One year in two files or sheets", "The tool stops and asks: keep both, keep one, or merge. Rows left out by that answer are in held_rows with the reason overlap_left_out. Merge: a record in two sources counts once; repeats inside one source are kept."),
+    ("identical_rows", "Placement rows whose cells are the same as another row in the same file and sheet (spaces trimmed, case ignored): one line per group, with the values, how many times, and the row numbers. The tool asks once per run, as one summary: keep_all (each row is a student) or keep_one (one row per group; the others are in held_rows with the reason identical_left_out and counted as merged)."),
     ("column_mapping", "Every column of every table read: its heading, the standard field it maps to, and how that was decided (alias, AI plus person, layout profile)."),
     ("review_queue", "Values and layout questions that need a person. seen_in: every file > sheet the value was seen in, with the row numbers when a sheet has 10 rows of it or fewer (source_file and source_sheet are the first). Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
     ("company_pair", "Two companies already in master that may be one: one is the initials of the other (QRS and Quantum Ridge Systems), or one name starts or ends with the other (an older name inside the merged one). The AI may also propose pairs. Answers: the company_id to keep (its name stays), company_id|Full name, or different (never asked again). A merge points every spelling of the other company to the kept one; decide.py undo splits them again."),
@@ -1222,7 +1298,7 @@ README = [
     ("change_log", "One line per value the tool changed. A record with no line here was clean as received. A value a person typed for a held row has the rule value_given_in_sitting: before is the raw value, after is the final value."),
     ("audit", "One line per record in the upload workbook, with its raw values as received (never a value typed in the sitting), where it came from, and every unused column."),
     ("How to decide", "Run the raw-data-cleanup skill. It shows each pending item and records the decision. Never edit master/ by hand."),
-    ("Assumption: one row = one student", "Each placement row counts as one placed student. Identical rows are kept. A student listed on two rows (no student ID to tell) counts twice."),
+    ("Assumption: one row = one student", "Each placement row counts as one placed student. Identical rows in one sheet are shown to a person as one summary question; with keep_all they are kept. A student listed on two rows (no student ID to tell) then counts twice."),
     ("Two companies in one cell", "The row is held. A person keeps the first, the second, or both. Both: one row, with the second company in company_id_2, company_name_2 and offer_type_2; the student counts once in the batch and once at each company (batch_summary students_with_two_offers). One pay for both: note 'Pay company not clear'. Two pays: a person gives each (pay_lpa for the first company, pay_lpa_2 for the second); the median and salary bands read the student once, at the higher pay."),
     ("Assumption: graduating year", "A two-year name such as 2022-23 means graduating year 2023. A single year is asked once."),
     ("Assumption: pay", "Pay is stored in LPA. Rupees per year are divided by 100000; rupees per month are multiplied by 12 and divided by 100000. Below 100000 a unit is never taken from the size of the numbers: it is stated in the file or confirmed by a person."),
@@ -1230,7 +1306,7 @@ README = [
                      "with no pay (from a counts sheet a person chose to expand) is in students_placed but in no band."),
     ("Pay", "Every pay is in LPA. A number of 100000 or more is rupees per year and is divided by 100000 "
             "(change_log rule pay_unit_converted). A result above 200 LPA or below 0.5 LPA is held for a person. The limits are fixed in the tool's code."),
-    ("Never done by the tool", "Removing identical rows (unless a person chose merge for one year in two sources), filling a missing pay, reading (I) as internship, choosing between two companies in one cell, splitting a row into two, matching people across files."),
+    ("Never done by the tool", "Removing identical rows on its own (only a person's keep_one answer, or merge for one year in two sources, does), filling a missing pay, reading (I) as internship, choosing between two companies in one cell, splitting a row into two, matching people across files."),
 ]
 
 
@@ -1543,6 +1619,8 @@ def write_ops_log(run_dir, state, res, pass_reached):
         if t == "placements":
             add(label, "  of which out of scope", k["out_of_scope"], "Rows a person confirmed are not placements (for example internship only)")
             add(label, "Left out by a year-overlap decision", k["left_out"], "Listed in held_rows with the reason overlap_left_out")
+            add(label, "Identical rows left out by keep_one", k["merged"],
+                "Listed in held_rows with the reason identical_left_out; every group is in the identical_rows sheet")
         total = k["clean"] + k["fixed"] + k["waiting"] + k["held"] + k["excluded"] + k["left_out"] + k["merged"]
         add(label, "Balance check", "OK" if total == k["records"] else "MISMATCH",
             "clean + auto-fixed + waiting + held + excluded + left out + merged = %d; records = %d" % (total, k["records"]))
@@ -1569,6 +1647,7 @@ def write_ops_log(run_dir, state, res, pass_reached):
                       ("before_after", [BEFORE_AFTER_COLS] + before_after(res)),
                       ("column_mapping", mapping), ("held_rows", held), ("review_queue", queue),
                       ("company_combining", [COMBINING_COLS] + combining),
+                      ("identical_rows", [IDENTICAL_COLS] + getattr(res, "identical", [])),
                       ("change_log", change), ("audit", audit),
                       ("suggestions", [SUGGESTION_COLS] + [[x.get(k, "") for k in SUGGESTION_COLS] for x in suggestions])])
     pending = {"run_id": run_id, "pending_items": res.pending_items, "pending_held": res.pending_held,
@@ -1606,7 +1685,7 @@ def describe_pending(res, limit=40):
 
 SITTING_ORDER = ["refused_acknowledge", "csv_delimiter", "header_row", "table_split", "table_shape", "column_mapping",
                  "column_conflict", "year_meaning", "year_missing", "pay_unit", "pay_range", "make_alumni_ids",
-                 "year_overlap", "offer_tag", "one_company", "company", "company_pair", "degree", "branch", "missing_degree", "missing_branch",
+                 "year_overlap", "identical_rows", "offer_tag", "one_company", "company", "company_pair", "degree", "branch", "missing_degree", "missing_branch",
                  "sector", "role", "seniority"]
 
 
@@ -1616,7 +1695,7 @@ def show(run_dir):
         pending = json.load(f)
     items = sorted(pending["pending_items"], key=lambda i: SITTING_ORDER.index(i["field"]) if i["field"] in SITTING_ORDER else 99)
     print("Run %s: %d review item(s), %d held row(s) pending" % (pending["run_id"], len(items), len(pending["pending_held"])))
-    layout_n = len([i for i in items if SITTING_ORDER.index(i["field"]) <= SITTING_ORDER.index("year_overlap")])
+    layout_n = len([i for i in items if SITTING_ORDER.index(i["field"]) <= SITTING_ORDER.index("identical_rows")])
     show_items(items[:layout_n], "ROUND 1 - LAYOUT")
     if pending["pending_held"]:
         print()

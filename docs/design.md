@@ -149,7 +149,7 @@ Unknown gets one `Unknown` line in `batch_summary` and is out of every year tren
 | Rule | Trimming, graduating year from the sheet name, pay as a number, counts, `recruiter_status` | No |
 | Master lookup | Company, sector, degree, branch, program group, role, role family, seniority keywords, founder titles, offer tags, salary bands | Only for values not in the master yet |
 | Suggestion, person approves | Close company match, sector of a new company, meaning of a new short code, role family of a new title | Always |
-| Never automatic | Removing identical rows, filling a missing pay, choosing the pay unit when nothing in the file states it, picking between two columns that map to one field, splitting a two-company cell, reading `(I)` as internship, matching people across files | Person only |
+| Never automatic | Removing identical rows (a person's `keep_one` answer only, 4.3.0), filling a missing pay, choosing the pay unit when nothing in the file states it, picking between two columns that map to one field, splitting a two-company cell, reading `(I)` as internship, matching people across files | Person only |
 
 ## 10. Master files (in the repo, CSV)
 
@@ -169,7 +169,7 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/seniority_rules.csv` | Level keywords. Founder and owner words are not levels; founder titles get role family Founder | Yes; title rows from the `seniority` question |
 | `master/founder_titles.csv` | Founder, Co-founder, Owner, Business Owner, Proprietor, Entrepreneur; exclusions such as Business Analyst, Product, Process and Solution Owner (P25, P46) | Fixed rule; new founder-like titles are asked as `role` items |
 | `master/offer_tags.csv` | Placement tags: P, PPO, I+PPO, P&I. Internship-only words: Internship, Intern, Internship only. `(I)` is in neither list | Yes |
-| `master/placeholders.csv` | Blank values (Others, NA, N/A, ...), footer words, legal suffixes | Rarely |
+| `master/placeholders.csv` | Blank values (Others, NA, N/A, ...), no-employer words for the company cell only (Freelancer, Self employed, 4.3.0), footer words, legal suffixes | Rarely |
 | `master/salary_bands.csv` | <4, 4-6, 6-10, 10-20, 20+ | By ruling only |
 | `master/column_aliases.csv` (replaces `headings.csv`) | General headings only, for example Company, Company Name, Organisation, Recruiter, Employer | Yes; per institute |
 | `master/layouts.csv` | Empty | Yes; one row per confirmed layout |
@@ -586,6 +586,17 @@ and the shared master in git is the default.
 
 Limits: inside one run only (not against an earlier upload); placements only; one workbook
 with a sheet per branch for the same year is asked once per year.
+
+### 19.2a Identical rows inside one source (raw-data-cleanup 4.3.0, D98)
+
+| Step | What happens |
+|---|---|
+| Detect | Placement rows are grouped by file, sheet, graduating year and raw cells (spaces trimmed, case ignored). Raw cells, so the count is known in pass 1; later answers can only shrink a group. Not grouped: copies from an expanded counts cell (a cell of 12 is 12 students on purpose) and held rows a person released (decided one by one) |
+| Ask | One `identical_rows` item for the run: total rows, groups, rows per file > sheet, the five largest groups. Every group is in the ops log sheet `identical_rows` |
+| Hold | The repeated rows wait until the answer. Pass 2 cannot run |
+| `keep_all` | The suggestion. Every row counts (one row = one student, no student ID to tell two apart) |
+| `keep_one` | The first row of each group is kept; the others go to `held_rows` as `identical_left_out` and count as `merged_repeats` |
+| Saved | In `layout_answers.csv`, tied to the fingerprints of all the run's placement files: a changed file is asked again. Undo works like other layout answers |
 
 ### 19.3 Pay and heading rules changed after check 7
 

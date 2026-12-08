@@ -188,6 +188,10 @@ class Master:
         self.placeholders = {}
         for r in t["placeholders"]:
             self.placeholders.setdefault(r["kind"], set()).add(norm(r["text"]))
+        # a company cell that names no employer: blank values (Others, NA) and work with no employer
+        # (Freelancer, Self employed). "no_employer" words apply to the company only, so a job title
+        # "Freelancer" stays a title
+        self.no_company = self.placeholders.get("blank_value", set()) | self.placeholders.get("no_employer", set())
         # countries and cities: "Acme | India" may be one company and its place (fix plan step 9)
         self.places = {norm(r["text"]) for r in t["place_words"] if norm(r["text"])}
         self.tags = {r["text"]: r["treatment"] for r in t["offer_tags"] if r["scope"] == "tag"}

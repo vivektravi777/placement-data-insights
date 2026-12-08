@@ -1,4 +1,4 @@
-# Univariety APM assignment: Placement Data -> Insights
+# Placement data clean-up: raw institute files to clean, upload-ready data
 
 ## Role
 
@@ -32,7 +32,8 @@ companies where alumni work.
 - The repo is the tool. Nothing in `master/` is pre-filled from any institute's data;
   institute-specific answers (for example what `B.Tech EE` means, or a sheet's pay unit)
   come up in that institute's review sitting and are saved there.
-- One placement row = one placed student. Identical rows are kept, never removed.
+- One placement row = one placed student. Identical rows are kept unless the ops person chooses
+  keep one in the tool's summary question (D98).
 - One UUID = one alumnus.
 - Claude may run `decide.py` signed with Vivek's name only for answers he chose himself in the
   conversation (popup or his words), on his instruction, logged as run by Claude on his order
@@ -46,7 +47,7 @@ companies where alumni work.
   `work/<run_id>/`), never inside the skill.
 - `skills/raw-data-cleanup/master/` is the one master, in git, real names included (D68): the
   skill pulls before a run and commits it after a sitting. A private trial copy is used only
-  when the person asks. The earlier private master of this assignment comes back only as
+  when the person asks. The earlier private master comes back only as
   suggestions (`--suggest-from`).
 - Skill changes go through skill-creator (D78).
 - Change control: the skill never changes itself. A problem with the tool goes to the
@@ -68,7 +69,8 @@ companies where alumni work.
   A real run happens only when Vivek calls the skill and gives the file paths.
 - No real company, person, or institute values in committed files, except the skill's
   `master/` lists (D68). Tests, samples and `docs/` stay masked.
-- Log every prompt verbatim in `docs/prompts.md`; key decisions in `docs/decisions.md`.
+- Log every prompt verbatim in `docs/prompts.md` (local only, git-ignored); key decisions in
+  `docs/decisions.md`.
 - Vivek commits; do not commit unless he asks.
 
 ## Folder map

@@ -17,3 +17,8 @@ samples/demo_output/
 
 # skill-creator snapshots and eval runs
 skills/*-workspace/
+
+# Local only: submission write-up and its working files
+submission/
+SUBMISSION.md
+docs/prompts.md

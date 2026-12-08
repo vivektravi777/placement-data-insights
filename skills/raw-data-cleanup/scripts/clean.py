@@ -154,7 +154,7 @@ def read_company_cell(m, raw):
     An ok cell carries its offer_type: from a person's answer for this cell, else from its tag, else the
     master default (Placement). A two_companies cell also carries `parts`: each name read on its own."""
     text = tidy(raw)
-    if not text or norm(text) in m.placeholders.get("blank_value", set()) or not norm(text):
+    if not text or norm(text) in m.no_company or not norm(text):
         return {"status": "missing", "name": "", "tag": "", "reason": "Company is missing or a placeholder ('%s')" % text}
     known = [g for g in BRACKET.finditer(text) if tag_key(g.group(1)) in m.tags]
     if TWO_SEP.search(str(raw)) or len(known) >= 2:

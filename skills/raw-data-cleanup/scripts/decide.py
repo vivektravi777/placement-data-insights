@@ -168,7 +168,7 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
             value = _pick(value, ["yes", "no"], "Answer")
         elif field == "header_row":
             value = "first" if value == item["suggestion"] else _pick(value, ["first", "second"], "Answer")
-        elif field == "year_overlap":
+        elif field in ("year_overlap", "identical_rows"):
             value = _pick(value, st["choices"], "Answer")
         elif field == "csv_delimiter":
             value = _pick(value, ["comma", "semicolon", "tab"], "Delimiter")

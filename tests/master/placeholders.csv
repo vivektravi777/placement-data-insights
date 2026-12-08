@@ -52,3 +52,8 @@ legal_suffix,company
 legal_suffix,plc
 legal_suffix,gmbh
 legal_suffix,india
+no_employer,freelancer
+no_employer,freelancing
+no_employer,freelance
+no_employer,self employed
+no_employer,freelance self employed

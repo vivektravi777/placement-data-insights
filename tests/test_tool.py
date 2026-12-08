@@ -30,7 +30,7 @@ from xlsx_io import read_xlsx   # noqa: E402
 
 SAMPLES = os.path.join(ROOT, "samples")
 LAYOUT_FIELDS = {"header_row", "column_mapping", "column_conflict", "pay_unit", "pay_range", "year_meaning",
-                 "year_missing", "table_shape", "table_split", "make_alumni_ids", "refused_acknowledge", "csv_delimiter", "year_overlap"}
+                 "year_missing", "table_shape", "table_split", "make_alumni_ids", "refused_acknowledge", "csv_delimiter", "year_overlap", "identical_rows"}
 
 
 def sample(name):
@@ -129,16 +129,27 @@ class Base(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    # Many test files repeat a placement row on purpose. Unless a test is about that question, the person is taken
+    # to answer keep_all (each row is a student, the tool's suggestion) as soon as it is asked.
+    IDENTICAL_KEPT = True
+
     def start(self, placements=(), alumni=()):
         self.minute += 1
         now = datetime.datetime(2026, 1, 1, 9, self.minute)
         self.run_dir, self.ops, res = pipeline.pass1(self.master, self.inst, [sample(p) if not os.path.isabs(p) else p for p in placements],
                                                      [sample(p) if not os.path.isabs(p) else p for p in alumni],
                                                      os.path.join(self.tmp, "out"), now=now)
-        return res
+        return self.keep_identical(res)
 
     def again(self):
         _, self.ops, res = pipeline.pass1(None, None, None, None, run_dir=self.run_dir)
+        return self.keep_identical(res)
+
+    def keep_identical(self, res):
+        items = [i for i in res.pending_items if i["field"] == "identical_rows"] if self.IDENTICAL_KEPT else []
+        if items:
+            decide.record(self.run_dir, [items[0]["queue_id"]], "approved", None, "Asha", "")
+            _, self.ops, res = pipeline.pass1(None, None, None, None, run_dir=self.run_dir)
         return res
 
     def decide(self, item, decision, value=None, by="Asha", reason=""):
@@ -622,7 +633,7 @@ class DemoRun(Base):
             pass
         self.assertEqual([s.name for s in read_xlsx(self.ops)],
                          ["README", "run_summary", "row_balance", "before_after", "column_mapping", "held_rows",
-                          "review_queue", "company_combining", "change_log", "audit", "suggestions"])
+                          "review_queue", "company_combining", "identical_rows", "change_log", "audit", "suggestions"])
         for r in sheet(upload, "placements_clean"):
             self.assertIsInstance(r["pay_lpa"], (int, float))
             self.assertTrue(r["company_id"].startswith("C-"))
@@ -2594,6 +2605,20 @@ class CompanyIdentity(Base):
         self.assertEqual([(c["before"], c["rule"]) for c in res.change if c["column"] == "company"],
                          [("Others", "company_placeholder")])
 
+    def test_freelancer_is_no_employer_but_stays_a_job_title(self):
+        """4.3.0: work with no employer (Freelancer, Self employed) is not a company. In alumni the
+        company is blank and logged; in placements the row is held as company missing. A job title
+        "Freelancer" is still a title."""
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + self.rows("Freelancer", "Initech Labs"))],
+                         [self.write("a.csv", "Alumni ID,Program,Batch,Company,Designation\n"
+                                              "u-1,B.Tech Civil Engineering,2020,Freelance | Self-Employed,Freelancer\n"
+                                              "u-2,B.Tech Civil Engineering,2020,Self employed,Software Engineer\n")])
+        self.assertEqual([a["company_id"] for a in res.alumni], [None, None])
+        self.assertEqual(sorted((c["before"], c["rule"]) for c in res.change if c["column"] == "company"),
+                         [("Freelance | Self-Employed", "company_placeholder"), ("Self employed", "company_placeholder")])
+        self.assertNotIn("freelancer", {i["raw_value"].lower() for i in self.items(res, "company")})
+        self.assertEqual([h["hold_reason"] for h in res.pending_held if h["table"] == "placements"], ["company_missing"])
+
 
 class AiSuggestions(Base):
     """Fix plan step 10: AI proposals, an earlier master's answers as suggestions, an honest signer, verified answers,
@@ -3122,6 +3147,133 @@ def sheet_grid(path, name):
         if sh.name == name:
             return sh.grid
     raise KeyError(name)
+
+
+class IdenticalRows(Base):
+    """Identical placement rows in one sheet: one summary question per run, keep_all or keep_one (owner's ruling,
+    raw-data-cleanup 4.3.0). Rows are never removed unless a person chose keep_one."""
+    HEAD = "Year,Program,Branch,Company,Package (LPA)\n"
+    IDENTICAL_KEPT = False
+    ROWS = ("2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+            "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+            "2022-23 , b.tech,Civil Engineering,northwind systems ,6\n"   # the same once spaces and case are ignored
+            "2022-23,B.Tech,Civil Engineering,Globex Engineering,7\n"
+            "2022-23,B.Tech,Civil Engineering,Globex Engineering,7\n"
+            "2022-23,B.Tech,Civil Engineering,Initrode Analytics,8\n")
+
+    def asked(self, res):
+        return [i for i in res.pending_items if i["field"] == "identical_rows"]
+
+    def balance_ok(self, res):
+        return all(r[13] == "OK" for r in pipeline.row_balance(res) if r[13])
+
+    def test_one_summary_question_and_the_rows_wait(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.ROWS)])
+        items = self.asked(res)
+        self.assertEqual(len(items), 1)                         # one question for the run, not one per group
+        it = items[0]
+        self.assertEqual(it["rows_affected"], 5)
+        self.assertIn("5 placement rows", it["raw_value"])
+        self.assertIn("2 groups", it["raw_value"])
+        self.assertEqual(it["suggestion"], "keep_all")
+        self.assertEqual(it["source_file"], "p.csv")
+        # only the row with no twin goes on; the repeats wait for the answer, and pass 2 is refused
+        self.assertEqual([r["company_name"] for r in res.placements], ["Initrode Analytics"])
+        self.assertTrue(self.balance_ok(res))
+        upload, _ = pipeline.pass2(self.run_dir)
+        self.assertIsNone(upload)
+        groups = sheet(self.ops, "identical_rows")
+        self.assertEqual(sorted((g["times"], g["source_rows"]) for g in groups), [(2, "5, 6"), (3, "2, 3, 4")])
+
+    def test_keep_all_counts_every_row(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.ROWS)])
+        decide.record(self.run_dir, [self.asked(res)[0]["queue_id"]], "approved", None, "Asha")
+        res = self.again()
+        self.assertFalse(self.asked(res))
+        self.assertEqual(len(res.placements), 6)
+        self.assertFalse([h for h in res.held if h["hold_reason"] == "identical_left_out"])
+        self.assertIn("Decision: keep_all (Asha)", self.notes(res))
+        self.assertTrue(self.balance_ok(res))
+
+    def test_keep_one_leaves_the_repeats_out_and_undo_brings_them_back(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.ROWS)])
+        qid = self.asked(res)[0]["queue_id"]
+        decide.record(self.run_dir, [qid], "changed", "keep_one", "Asha")
+        res = self.again()
+        self.assertEqual(sorted(r["company_name"] for r in res.placements),
+                         ["Globex Engineering", "Initrode Analytics", "Northwind Systems"])
+        out = [h for h in res.held if h["hold_reason"] == "identical_left_out"]
+        self.assertEqual(sorted(h["source_row"] for h in out), [3, 4, 6])
+        self.assertTrue(all(h["decision"] == "left_out" and h["decided_by"] == "Asha" for h in out))
+        self.assertFalse(res.pending_held)                      # a person's answer: nothing left to decide
+        self.assertTrue(self.balance_ok(res))
+        merged = [r for r in pipeline.row_balance(res) if r[3] != "total" and r[0] == "placements"]
+        self.assertEqual(merged[0][12], 3)
+        decide.undo(self.run_dir, [qid], "Asha")
+        self.assertEqual(len(self.asked(self.again())), 1)      # asked again after undo
+
+    def test_rows_in_different_sheets_or_years_are_not_identical(self):
+        res = self.start([self.write("a.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+                                                          "2021-22,B.Tech,Civil Engineering,Northwind Systems,6\n"),
+                          self.write("b.csv", self.HEAD + "2020-21,B.Tech,Civil Engineering,Northwind Systems,6\n")])
+        self.assertFalse(self.asked(res))
+        self.assertEqual(len(res.placements), 3)
+
+    def test_keep_one_ids_are_unique_and_a_second_pass_gives_the_same_result(self):
+        res = self.start([self.write("p.csv", self.HEAD + self.ROWS + self.ROWS)])
+        decide.record(self.run_dir, [self.asked(res)[0]["queue_id"]], "changed", "keep_one", "Asha")
+        res = self.again()
+        ids = [h["held_id"] for h in res.held if h["hold_reason"] == "identical_left_out"]
+        self.assertEqual(len(ids), 9)                           # 12 rows in 3 groups: 3 kept
+        self.assertEqual(len(set(ids)), 9)
+        again = self.again()
+        self.assertEqual(sorted(r["placement_id"] for r in again.placements), sorted(r["placement_id"] for r in res.placements))
+        self.assertEqual(sorted(h["held_id"] for h in again.held), sorted(h["held_id"] for h in res.held))
+
+    def test_an_expanded_counts_cell_is_never_asked_as_identical_rows(self):
+        res = self.start([self.write("counts.csv", "Company,2021-22,2022-23\nNorthwind Systems,12,15\nGlobex Engineering,3,4\n")])
+        for _ in range(3):
+            for i in self.layout_items(res):
+                if i["field"] == "table_shape":
+                    self.decide(i, "changed", "wide_counts_expand")
+                elif i["suggestion"] and i["field"] != "identical_rows":
+                    self.decide(i, "approved")
+            res = self.again()
+        self.assertFalse(self.asked(res))                       # a cell of 12 is 12 students on purpose
+        self.assertEqual(len(res.placements), 12 + 15 + 3 + 4)
+
+    def test_held_rows_a_person_released_are_not_grouped(self):
+        res = self.start([self.write("p.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,,6\n"
+                                                          "2022-23,B.Tech,Civil Engineering,,6\n")])
+        held = [h for h in res.pending_held if h["hold_reason"] == "company_missing"]
+        self.assertEqual(len(held), 2)
+        # one answer covers both identical held cells; the person has decided these rows, so they are not asked again
+        decide.record(self.run_dir, [held[0]["held_id"]], "changed", "company=Northwind Systems", "Asha", kind="held")
+        res = self.again()
+        self.assertFalse(self.asked(res))
+        self.assertEqual(len(res.placements), 2)
+
+    def test_keep_one_with_a_year_overlap_merge(self):
+        a = self.write("a.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n" * 2)
+        b = self.write("b.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,Northwind Systems,6\n"
+                                            "2022-23,B.Tech,Civil Engineering,Globex Engineering,7\n")
+        res = self.start([a, b])
+        overlap = [i for i in res.pending_items if i["field"] == "year_overlap"][0]
+        self.decide(overlap, "changed", "merge")
+        res = self.again()
+        decide.record(self.run_dir, [self.asked(res)[0]["queue_id"]], "changed", "keep_one", "Asha")
+        res = self.again()
+        # a.csv keeps one Northwind row (keep_one), and merge counts the Northwind in both files once
+        self.assertEqual(sorted(r["company_name"] for r in res.placements), ["Globex Engineering", "Northwind Systems"])
+        self.assertEqual(sorted(h["hold_reason"] for h in res.held), ["identical_left_out", "overlap_left_out"])
+        self.assertTrue(self.balance_ok(res))
+
+    def test_a_changed_file_is_asked_again(self):
+        path = self.write("p.csv", self.HEAD + self.ROWS)
+        res = self.start([path])
+        decide.record(self.run_dir, [self.asked(res)[0]["queue_id"]], "approved", None, "Asha")
+        self.write("p.csv", self.HEAD + self.ROWS + "2022-23,B.Tech,Civil Engineering,Initrode Analytics,8\n")
+        self.assertEqual(len(self.asked(self.start([path]))), 1)   # the answer belongs to the file as it was
 
 
 if __name__ == "__main__":

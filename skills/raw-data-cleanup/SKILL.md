@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 4.0.0 (history in `CHANGELOG.md`).
+Version 4.3.0 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -15,7 +15,7 @@ them, show the person what needs a decision, and record what they decide.
 | Path | Holds |
 |---|---|
 | `scripts/` | The tool. `pipeline.py` (pass 1, pass 2, show, propose, pairs, suggest) and `decide.py` (records decisions) |
-| `master/` | 21 CSV lists: fixed rules, plus everything past sittings have taught the tool |
+| `master/` | 20 CSV lists: fixed rules, plus everything past sittings have taught the tool |
 | `references/answers.md` | The exact answer format for every kind of question and held row |
 | `requirements.txt` | `xlrd`, needed only for old `.xls` files |
 
@@ -167,7 +167,7 @@ questions: a sheet with an open layout question is not cleaned yet.
 
 | Round | Items | How to present |
 |---|---|---|
-| 1. Layout | `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`, `year_overlap` | One at a time |
+| 1. Layout | `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`, `year_overlap`, `identical_rows` | One at a time |
 | 2. Held rows | every `held:` line | One at a time |
 | 3. Identity | `offer_tag`, `one_company`, `company`, `company_pair`, `degree`, `branch`, `missing_degree`, `missing_branch` | One at a time |
 | 4. Sector and role | `sector`, `role` | In groups of about 15: the person approves the group or names the exceptions |
@@ -229,6 +229,15 @@ Two items need extra care, because a wrong answer changes the counts:
   counts), `keep_one: <source>` (that source replaces the others), `merge` (one is a re-send
   of the other: a record in both counts once, repeats inside one source are kept). The tool
   suggests nothing here, and neither do you unless the person asks.
+- **`identical_rows`**: placement rows whose cells are the same as another row in the same
+  file and sheet (spaces trimmed, case ignored). One question for the whole run, never one
+  per group. The repeated rows wait until the person answers. Show the total, the groups,
+  the count per file > sheet, the largest groups (in `samples`), and point to the
+  `identical_rows` sheet of the ops log, which lists every group with its row numbers. Two
+  answers: `keep_all` (the tool's suggestion: with no student ID, two students with the same
+  branch, company and pay look the same, so every row counts) or `keep_one` (one row per
+  group; the others go to `held_rows` as `identical_left_out` and are counted as merged).
+  The answer is tied to those exact files: a changed file is asked again.
 - **`header_row` offering `rows 1-2` and `row 1`**: the tool could not tell whether row 2 is
   a second heading row or the first data row. Show both sample lines and let the person pick.
 
@@ -269,9 +278,9 @@ institute, and later runs fill it from the master without asking.
 exact `--value` format for every item kind, what each held-row reason means and what the
 person can do about it, how founder titles are handled, and how to undo an answer.
 
-Never fill a missing pay yourself. Never remove a repeated row: identical rows are separate
-students (only the person's `merge` answer to a `year_overlap` item removes repeats, and
-only across two sources).
+Never fill a missing pay yourself. Never remove a repeated row yourself: only the person's
+`keep_one` answer to the `identical_rows` item, or `merge` to a `year_overlap` item (across
+two sources only), removes repeats.
 
 ## Step 4: pass 2
 

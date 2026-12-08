@@ -31,6 +31,7 @@ Values use a plain `|` between parts. Put the whole value in double quotes.
 | `pay_range` | `lower`, `upper`, `middle` or `hold` |
 | `make_alumni_ids` | `yes` or `no` |
 | `year_overlap` | Exactly one of the answers the item lists: `keep_both`, `merge`, or `keep_one: <file> > <sheet>` copied as printed |
+| `identical_rows` | `keep_all` (`approved` takes it: every row is a student) or `keep_one` (one row per group of identical rows in one file and sheet) |
 | `offer_tag` | `placement` (the bracket is an offer tag), `part_of_name`, `short_form` (the bracket is the company's short form, as in `Ridgeway & Lowe (RL)`: the name is the text outside it and the bracket is saved as another spelling of the company), `placement_with_note` (a placement; the bracket text goes to the upload's `note`) or `placement_with_note:Company name` (that name; the whole cell goes to the note), or `out_of_scope`. `--decision unknown` keeps it as a placement with offer type `Unknown` |
 | `one_company` | `one` (approve: the cell is the company and a place, as in `Acme Systems\|India`; the place is logged, never a company) or `two` (two companies: the row is held as `two_companies_in_cell`). Places are in `master/place_words.csv` |
 | `company` | Asked when a name is close to a known company, or one name contains the other (`Vantorix Technology Solutions` and `Vantorix`; a hiring track like `Vantorix NextGen` may be its own company). Several at once: `--id Q-1,Q-2`. Usually no value: `approved` = same as the suggested company, `rejected` = a different, new company. To point at another known company: `changed` with its `company_id`. When the new spelling is the full name and the known one is short (initials, an older name): `changed` with `company_id\|Full name`, and the company takes that name; its old name stays a spelling. `rejected` is remembered: the two are never asked about again |
@@ -77,6 +78,13 @@ Notes that prevent wrong answers:
   source that has it most. Rows left out are listed in `held_rows` with the reason
   `overlap_left_out`. Two real students with identical rows, one in each file, would count
   once: say this to the person before they choose merge.
+- **`identical_rows`, what keep_one does.** Rows are compared on their raw cells (spaces
+  trimmed, case ignored) inside one file and sheet, never across sheets or years. Copies
+  from an expanded counts cell and held rows the person released are never grouped. The first
+  row of each group is kept; the others are listed in `held_rows` with the reason
+  `identical_left_out` and counted as merged in `row_balance`. Two real students with the
+  same branch, company and pay would count once: say this to the person before they choose
+  keep_one. With `keep_all` (the suggestion) nothing is removed.
 
 ## 2. Founder titles (no question)
 
@@ -108,6 +116,7 @@ The answer is saved in `master/roles.csv` and not asked again.
 | `batch_unreadable` | The alumni batch is blank or not a year (`#VALUE!`). Give `batch=2021`, `unknown` (graduating year Unknown), or `removed`. Several rows at once: `--id H-1,H-2` |
 | `removed_by_person` | Not pending. The person removed every row with that value. To bring the rows back, undo that answer |
 | `overlap_left_out` | Not pending. The row was left out by the person's answer to a `year_overlap` item. To bring it back, undo that answer and decide again |
+| `identical_left_out` | Not pending. The row was left out by the person's `keep_one` answer to the `identical_rows` item. To bring it back, undo that answer and decide again |
 
 ## 4. Taking an answer back
 

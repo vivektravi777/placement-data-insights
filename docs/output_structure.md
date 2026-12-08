@@ -288,7 +288,7 @@ Ops log sheet order: `README`, `run_summary`, `row_balance`, `before_after`, `co
 | `out_of_scope` | 1 | A person confirmed it is not a placement |
 | `kept_out_by_decision` | 1 | Rejected in the sitting |
 | `left_out_overlap` | 0 | Left out by a year-overlap answer |
-| `merged_repeats` | 0 | Alumni: identical repeats of one ID |
+| `merged_repeats` | 0 | Alumni: identical repeats of one ID. Placements: identical rows left out by a `keep_one` answer |
 | `check` | OK | OK, MISMATCH, WAITING, NOT READ |
 | `note` | | Refusal reason, or why records differ from data rows |
 
@@ -314,3 +314,16 @@ Example: `Acme Castings (P)`, `650000` -> `Acme Castings`, `6.5`, `company: offe
   `Left out by a year-overlap decision`, `Suggestions for the tool`.
 - `held_rows`: reason `overlap_left_out`, decision `left_out`, id `L-XXXXXX`.
 - `review_queue`: field `year_overlap`.
+
+### `identical_rows` - repeated placement rows (raw-data-cleanup 4.3.0)
+
+One line per group of placement rows whose raw cells are the same in one file and sheet
+(spaces trimmed, case ignored): `source_file`, `source_sheet`, `graduating_year`,
+`raw_values`, `times`, `source_rows`. Example: `demo_placements.xlsx`, `2021-22`, `2022`,
+`B.Tech | CSE | Northwind Systems | 4.5`, `3`, `2, 17, 32`.
+
+The groups raise one `review_queue` item per run, field `identical_rows`: `keep_all` (the
+suggestion) or `keep_one`. With `keep_one` the extra rows are in `held_rows` with reason
+`identical_left_out`, decision `left_out`, id `I-XXXXXX`, and in `row_balance` under
+`merged_repeats`. `run_summary` adds `Identical rows in one sheet` and
+`Identical rows left out by keep_one`.

@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import clean                                            # noqa: E402
 import master                                           # noqa: E402
-from layout import Run, process_file, current_layouts                    # noqa: E402
+from layout import Run, process_file, current_layouts, ROWS_LISTED_UP_TO                    # noqa: E402
 from master import Master, norm, tidy, short_hash       # noqa: E402
 from xlsx_io import write_xlsx                          # noqa: E402
 
@@ -45,7 +45,7 @@ COMPANY_COLS = ["company_id", "company_name", "sector", "students_placed_total",
                 "last_seen_year", "years_active", "alumni_count", "recruiter_status", "is_untapped", "has_alumni_today"]
 HELD_COLS = ["held_id", "table", "source_file", "source_sheet", "source_row", "raw_values", "hold_reason",
              "to_release", "suggestion", "decision", "decided_by", "decided_on"]
-QUEUE_COLS = ["queue_id", "table", "source_file", "source_sheet", "field", "raw_value", "rows_affected", "blocks_rows",
+QUEUE_COLS = ["queue_id", "table", "source_file", "source_sheet", "seen_in", "field", "raw_value", "rows_affected", "blocks_rows",
               "suggestion", "suggestion_reason", "suggested_by", "confidence", "samples", "answer_options",
               "decision", "final_value", "decided_by", "decided_on"]
 CHANGE_COLS = ["run_id", "table", "record_id", "column", "before", "after", "rule", "action", "decided_by", "reason"]
@@ -265,14 +265,14 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         for c in (cell, cell2):
             if c and c["status"] == "review" and c.get("ask") == "one_company":
                 run.item("one_company", [c["name"].lower()], table="placements", source_file=row["file"],
-                         source_sheet=row["sheet"], raw_value=c["name"], rows_affected=1, suggestion="one",
+                         source_sheet=row["sheet"], source_row=row["row"], raw_value=c["name"], rows_affected=1, suggestion="one",
                          suggestion_reason=c["reason"],
                          options="one (the company is %s; the place is logged) / two (two companies: the row is held)" % c["company"],
                          store={"kind": "one_company", "text": c["name"].lower(), "company": c["company"]})
                 part["wait"] = True
             elif c and c["status"] == "review":
                 run.item("offer_tag", [c["name"].lower()], table="placements", source_file=row["file"],
-                         source_sheet=row["sheet"], raw_value=c["name"], rows_affected=1, suggestion="",
+                         source_sheet=row["sheet"], source_row=row["row"], raw_value=c["name"], rows_affected=1, suggestion="",
                          suggestion_reason=c["reason"],
                          options=("placement (bracket is an offer tag) / part_of_name / short_form (the bracket is the "
                                   "company's short form, saved as its alias) / placement_with_note[:Company name] (a "
@@ -288,12 +288,12 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
     def ask_program(ask, table, row):
         kind, text = ask
         if kind == "degree":
-            run.item("degree", [text], table=table, source_file=row["file"], source_sheet=row["sheet"], raw_value=text,
+            run.item("degree", [text], table=table, source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"], raw_value=text,
                      rows_affected=1, suggestion="", suggestion_reason="No known degree at the start of this program text",
                      options="Degree|level|group[|the part that is the degree]  or  branch_only:Branch name",
                      store={"kind": "degree", "alias": text})
         else:
-            run.item("branch", [text], table=table, source_file=row["file"], source_sheet=row["sheet"], raw_value=text,
+            run.item("branch", [text], table=table, source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"], raw_value=text,
                      rows_affected=1, suggestion="", suggestion_reason="Branch text is not in the master for this institute. Short codes are never guessed",
                      options="Full branch name  or  left_blank",
                      store={"kind": "branch", "alias": text})
@@ -558,11 +558,12 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         resolver.resolve(best)
     m.flush_companies()
 
-    def confirm(field, key_parts, table, row, raw, saved, by, store, n=1):
+    def confirm(field, key_parts, table, row, raw, saved, by, store, n=1, where=None):
         """An answer an AI saved and no person has confirmed: used in the upload, listed to confirm, never blocking
         (ruling P52). A person approves it (verified) or changes it with decide.py, like any item."""
         run.item(field, key_parts, table=table, source_file=row["file"] if row else "",
-                 source_sheet=row["sheet"] if row else "", raw_value=raw, rows_affected=n, blocks_rows="no",
+                 source_sheet=row["sheet"] if row else "", source_row=row["row"] if row else None, where=where,
+                 raw_value=raw, rows_affected=n, blocks_rows="no",
                  suggestion=saved, suggestion_reason="Saved by %s (AI), not verified. Approve to verify it, or change it" % by,
                  suggested_by=by, confidence="", confirm="yes", ai_may_decide="no",
                  options="approved / changed (another value) / unknown", store=store)
@@ -572,7 +573,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if r[0] == "id":
             return r[1]
         sug = m.company[r[1]]
-        run.item("company", [m.company_key(name)], table=table, source_file=row["file"], source_sheet=row["sheet"],
+        run.item("company", [m.company_key(name)], table=table, source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"],
                  raw_value=name, rows_affected=1, suggestion="Same as %s (%s)" % (sug["company"], r[1]),
                  suggestion_reason=r[2], confidence=r[3], options="%s (same company) / new (a different company)" % r[1],
                  store={"kind": "company", "name": name, "suggest": r[1]})
@@ -611,7 +612,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                    % (other, sug, n, ", ".join(sheets[:4])))
         elif len(found) > 1:
             why += ". Elsewhere the same %s has more than one %s (%s), so there is no suggestion" % (other, field, ", ".join(sorted(found)))
-        run.item("missing_" + field, [norm(known)], table=table, source_file=row["file"], source_sheet=row["sheet"],
+        run.item("missing_" + field, [norm(known)], table=table, source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"],
                  raw_value="%s '%s' with no %s" % (other.capitalize(), known or "(none)", field), rows_affected=1,
                  suggestion=sug, suggestion_reason=why,
                  options=("a degree from master/degrees.csv (for example B.Tech)" if field == "degree" else "a branch name")
@@ -633,7 +634,17 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
 
     # ------------------------------------------------------------ step C: finish placements
     used = {}          # company_id -> rows that use it
+    used_at = {}       # company_id -> [file, sheet, rows, [row numbers]] where it is used (fix F02: sector items)
+
+    def use(cid, row, counts=used, at_map=used_at):
+        counts[cid] = counts.get(cid, 0) + 1
+        at = at_map.setdefault(cid, {}).setdefault((row["file"], row["sheet"]), [row["file"], row["sheet"], 0, []])
+        at[2] += 1
+        if len(at[3]) <= ROWS_LISTED_UP_TO:
+            at[3].append(row["row"])
+
     not_company = {}   # company_id answered "not a company" -> alumni rows that named it (no employer in the upload)
+    not_company_at = {}  # the same, where those rows are (fix F02)
     pid_seen = {}
     kept, seen_in = {}, {}      # merge: copies of a record kept so far, and copies met in each source
     for part in p_parts:
@@ -650,7 +661,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             tally("placements", row, "waiting")
             for c in (cid, cid2):
                 if c:
-                    used[c] = used.get(c, 0) + 1
+                    use(c, row)
             continue
         fp = short_hash(prog["degree"], prog["branch"], cid, part["pay"], *([cid2] if cid2 else []))
         k = (part["year"], fp)
@@ -666,7 +677,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             kept[k] = kept.get(k, 0) + 1
         for c in (cid, cid2):
             if c:
-                used[c] = used.get(c, 0) + 1
+                use(c, row)
         # the ID comes from the row's raw cells, so a later answer that changes how a cell is read keeps the ID.
         # The institute is hashed in but not shown. A second row with the same ID (identical cells, or a rare
         # clash of the 6 letters) gets -02, -03: the first row's ID never changes when a repeat is added
@@ -798,10 +809,10 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             if cid is None:
                 wait = True
             elif m.company[cid]["employer_type"] == "Unknown":
-                not_company[cid] = not_company.get(cid, 0) + 1     # kept so an AI's "not a company" is confirmed
+                use(cid, row, not_company, not_company_at)          # kept so an AI's "not a company" is confirmed
                 cid = ""            # a person said this is not a company ("Self", "Freelance"): no employer
             else:
-                used[cid] = used.get(cid, 0) + 1
+                use(cid, row)
                 etype = m.company[cid]["employer_type"] or "Company"
         role, family, ask_role = clean.read_role(m, row.get("designation"))
         role_key = norm(row.get("designation")) if role else ""
@@ -813,7 +824,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             if clean.founder_like(m, row.get("designation")):
                 why += (". It has a founder-like word: answer Role|Founder if the person runs their own business, "
                         "or another family if they are an employee")
-            run.item("role", [ask_role], table="alumni", source_file=row["file"], source_sheet=row["sheet"],
+            run.item("role", [ask_role], table="alumni", source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"],
                      raw_value=tidy(row.get("designation")), rows_affected=1, blocks_rows="no", suggestion="",
                      suggestion_reason=why, suggested_by="ai", ai_may_decide="yes",
                      options="Role|Role family  or  unknown", store={"kind": "role", "alias": ask_role, "title": role})
@@ -825,7 +836,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if role_key and not level and family != "Founder":
             # a title no keyword rule places (fix plan step 10, ruling P52): asked once, saved as a title row.
             # A founder title is never asked (step 5); its level comes only from a level word ("Founder & CEO")
-            run.item("seniority", [role_key], table="alumni", source_file=row["file"], source_sheet=row["sheet"],
+            run.item("seniority", [role_key], table="alumni", source_file=row["file"], source_sheet=row["sheet"], source_row=row["row"],
                      raw_value=tidy(row.get("designation")), rows_affected=1, blocks_rows="no", suggestion="",
                      suggestion_reason="No level word in this title. Give the level the job market uses for it",
                      ai_may_decide="yes", options="Entry / Mid / Senior / Leadership / unknown",
@@ -896,6 +907,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         c = m.company[cid]
         if c["sector_decided"] != "yes":
             run.item("sector", [cid], table="both", raw_value=c["company"], rows_affected=used[cid], blocks_rows="no",
+                     where=list(used_at.get(cid, {}).values()),
                      suggestion="", suggestion_reason="Sector is not in either file; a person approves it once per company",
                      suggested_by="ai", ai_may_decide="yes",
                      options="a sector from master/sectors.csv / unknown / not_a_company",
@@ -903,12 +915,12 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         elif master.ai_unverified(c):
             saved = "not a company" if c["employer_type"] == "Unknown" and not c["sector"] else c["sector"]
             confirm("sector", [cid], "both", None, c["company"], saved, c["decided_by"],
-                    {"kind": "sector", "company_id": cid}, n=used[cid])
+                    {"kind": "sector", "company_id": cid}, n=used[cid], where=list(used_at.get(cid, {}).values()))
     for cid in sorted(set(not_company) - set(used)):
         c = m.company[cid]
         if master.ai_unverified(c):
             confirm("sector", [cid], "both", None, c["company"], "not a company", c["decided_by"],
-                    {"kind": "sector", "company_id": cid}, n=not_company[cid])
+                    {"kind": "sector", "company_id": cid}, n=not_company[cid], where=list(not_company_at.get(cid, {}).values()))
     for cid, found in sorted(m.sector_conflicts.items()):
         run.note("Master", "Company with two sectors", m.company[cid]["company"],
                  "master/companies.csv has %s for %s. The last row is used; keep one row and delete the other"
@@ -1202,7 +1214,7 @@ README = [
     ("suggestions", "Problems with the tool itself that a run found: what went wrong, an example row, the exact change proposed, and its risk. Nothing here is applied until the tool's owner says yes to that line."),
     ("One year in two files or sheets", "The tool stops and asks: keep both, keep one, or merge. Rows left out by that answer are in held_rows with the reason overlap_left_out. Merge: a record in two sources counts once; repeats inside one source are kept."),
     ("column_mapping", "Every column of every table read: its heading, the standard field it maps to, and how that was decided (alias, AI plus person, layout profile)."),
-    ("review_queue", "Values and layout questions that need a person. Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
+    ("review_queue", "Values and layout questions that need a person. seen_in: every file > sheet the value was seen in, with the row numbers when a sheet has 10 rows of it or fewer (source_file and source_sheet are the first). Answers: approve the suggestion, give the right value, unknown (saved as Unknown), or removed (every row with this value is kept out; only for branch, degree, offer tag, year and a missing degree or branch). A decision is saved to master/ and is never asked again. suggested_by: rule (from the files), ai (the AI's research), earlier master (--suggest-from). An AI may answer sector, role and seniority only: its answer is used but not verified, and the row shows 'Saved by ... (AI), not verified' with no decision until a person approves or changes it. Those rows do not stop pass 2."),
     ("company_pair", "Two companies already in master that may be one: one is the initials of the other (QRS and Quantum Ridge Systems), or one name starts or ends with the other (an older name inside the merged one). The AI may also propose pairs. Answers: the company_id to keep (its name stays), company_id|Full name, or different (never asked again). A merge points every spelling of the other company to the kept one; decide.py undo splits them again."),
     ("company_combining", "Every raw company spelling this run combined into another name, with rows, why and who decided: spellings approved as the same, roll-ups, merges. Check it; a wrong line is corrected with decide.py undo and a new answer."),
     ("held_rows", "Rows that cannot be trusted: company missing, pay or year unreadable, an alumni batch that is not a year, two companies in one cell, out of scope, a row that may be a footer, an ID repeated with different values. Rows a person removed are here too (removed_by_person), with who removed them. A blank or unreadable company, pay, year or batch can be kept as Unknown by a person (change_log value_unknown_in_sitting); a year kept Unknown has its own batch_summary line."),
@@ -1480,7 +1492,7 @@ def write_ops_log(run_dir, state, res, pass_reached):
         d = decisions.get(qid, {}) if qid not in pending_ids else {}
         if qid not in pending_ids and not d:
             continue    # an item that disappeared without a decision (for example the file changed)
-        queue.append([qid, it["table"], it["source_file"], it["source_sheet"], it["field"], it["raw_value"],
+        queue.append([qid, it["table"], it["source_file"], it["source_sheet"], it.get("seen_in", ""), it["field"], it["raw_value"],
                       it["rows_affected"], it["blocks_rows"], it["suggestion"], it["suggestion_reason"],
                       it["suggested_by"], it["confidence"], it["samples"], it["options"],
                       d.get("decision", ""), d.get("final_value", ""), d.get("decided_by", ""), d.get("decided_on", "")])
@@ -1611,7 +1623,7 @@ def show(run_dir):
         print("=== ROUND 2 - HELD ROWS ===")
     for h in pending["pending_held"]:
         print()
-        print("%s  [held: %s]  %s row %s" % (h["held_id"], h["hold_reason"], h["source_sheet"], h["source_row"]))
+        print("%s  [held: %s]  %s > %s row %s" % (h["held_id"], h["hold_reason"], h["source_file"], h["source_sheet"], h["source_row"]))
         print("   raw values: %s" % h["raw_values"])
         print("   why       : %s" % h["suggestion"])
         print("   to release: %s" % h["to_release"])
@@ -1630,8 +1642,9 @@ def show_items(items, title):
         print("=== %s ===" % title)
     for it in items:
         print()
-        print("%s  [%s]  %s%s" % (it["queue_id"], it["field"], it["raw_value"],
-                                  "  (%s / %s)" % (it["source_file"], it["source_sheet"]) if it["source_file"] else ""))
+        print("%s  [%s]  %s" % (it["queue_id"], it["field"], it["raw_value"]))
+        if it.get("seen_in") or it["source_file"]:
+            print("   seen in   : %s" % (it.get("seen_in") or "%s > %s" % (it["source_file"], it["source_sheet"])))
         print("   rows affected: %s   blocks rows: %s   AI may decide: %s" % (it["rows_affected"], it["blocks_rows"], it["ai_may_decide"]))
         if it["samples"]:
             print("   samples   : %s" % it["samples"])

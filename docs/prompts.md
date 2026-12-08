@@ -1196,3 +1196,7 @@ continue the handoff skill-fixes-f02-f15
 ```
 
 Claude read the handoff back; popup -> "Start batch 3 (Recommended)". Claude read the code and the masked issue list (`private/`: INS0001 writes `Computer Engineering` and, in alumni, also `Computer Science and Engineering`). Popups: F10 -> "Drop it (Recommended)"; F11 -> "Ask at its rerun (Recommended)"; F12 confirm -> "new: prefix (Recommended)"; F12 AI -> "No, person only (Recommended)". Built as raw-data-cleanup 4.1.0 (D95).
+
+**P83** (2026-12-08)
+
+Popups after P82: batch 3 -> "Commit, then batch 4 (Recommended)" (commit ea254d8). F02 row numbers -> "<=10 rows per sheet (Recommended)"; F02 ops log -> "Add seen_in column (Recommended)"; F03 program group -> "Degree (Recommended)"; order -> "F02 now, then F03 here (Recommended)". F02 built as raw-data-cleanup 4.2.0 (D96).

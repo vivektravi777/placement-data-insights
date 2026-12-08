@@ -177,7 +177,8 @@ Unknown headings are no longer held; they are layout questions in `review_queue`
 |---|---|---|
 | `queue_id` | `Q-91AF03` | Stable ID |
 | `table` | `both` | Which file |
-| `source_file`, `source_sheet` | `2022-23` | Where the item comes from (layout items) |
+| `source_file`, `source_sheet` | `2022-23` | The first file and sheet the item was seen in |
+| `seen_in` (4.2.0) | `a.xlsx > 2022-23 (rows 4, 7); b.csv > b (12 rows)` | Every file > sheet the value was seen in; row numbers when a sheet has 10 rows of it or fewer (F02) |
 | `field` | `company` | What kind of value. Layout items: `refused_acknowledge`, `csv_delimiter`, `header_row`, `table_split`, `table_shape`, `column_mapping`, `column_conflict`, `year_meaning`, `year_missing`, `pay_unit`, `pay_range`, `make_alumni_ids`. Layout also: `year_overlap`. Value items: `offer_tag`, `one_company`, `company`, `degree`, `branch`, `missing_degree`, `missing_branch`, `sector`, `role`, `seniority` |
 | `raw_value` | `Northwind Systems Ltd` | The value in doubt |
 | `rows_affected` | `11` | Size of the decision |

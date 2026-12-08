@@ -3,7 +3,9 @@
 The code under test is the skill: skills/raw-data-cleanup/scripts. Each test copies the skill's
 master/ to a temporary folder, so the skill's master lists are never touched.
 """
+import contextlib
 import datetime
+import io
 import os
 import shutil
 import sys
@@ -2805,6 +2807,36 @@ class MasterLists(Base):
         self.assertTrue(master_module.is_master(self.master))
         self.assertFalse(master_module.is_master(self.tmp))
         self.assertFalse(os.path.exists(os.path.join(self.master, "settings.csv")))
+
+
+# ============================================================ batch 4: where a question comes from (F02)
+
+class SeenIn(Base):
+    """F02: every question lists each file > sheet its value was seen in, with row numbers when a sheet has
+    10 rows of it or fewer (rulings P62, P83)."""
+    ALUMNI = "Alumni ID,Program,Batch,Company,Designation\n"
+
+    def test_a_question_lists_every_file_and_sheet(self):
+        small = self.write("small.csv", self.ALUMNI + "id-1,MBA,2020,Northwind Systems,Growth Wrangler\n"
+                                                      "id-2,MBA,2020,Globex Engineering,Analyst\n"
+                                                      "id-3,MBA,2020,Northwind Systems,Growth Wrangler\n")
+        big = self.write("big.csv", self.ALUMNI + "".join("id-%d,MBA,2021,Initech Labs,Growth Wrangler\n" % n
+                                                          for n in range(10, 22)))
+        res = self.start([], [small, big])
+        role = [i for i in res.pending_items if i["field"] == "role" and i["raw_value"] == "Growth Wrangler"][0]
+        self.assertEqual(role["rows_affected"], 14)
+        # 2 rows in small.csv: their row numbers; 12 rows in big.csv: more than 10, the count only
+        self.assertEqual(role["seen_in"], "small.csv > small (rows 2, 4); big.csv > big (12 rows)")
+        self.assertEqual((role["source_file"], role["source_sheet"]), ("small.csv", "small"))
+        sector = [i for i in res.pending_items if i["field"] == "sector" and i["raw_value"] == "Northwind Systems"][0]
+        self.assertEqual(sector["seen_in"], "small.csv > small (rows 2, 4)")     # sector items carry their sources
+        grid = sheet_grid(self.ops, "review_queue")
+        col = grid[0].index("seen_in")
+        self.assertIn("small.csv > small (rows 2, 4); big.csv > big (12 rows)", [r[col] for r in grid[1:]])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            pipeline.show(self.run_dir)
+        self.assertIn("seen in   : small.csv > small (rows 2, 4); big.csv > big (12 rows)", out.getvalue())
 
 
 # ============================================================ step 11: heading words and the heading row

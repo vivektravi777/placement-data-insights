@@ -211,9 +211,13 @@ Each pair becomes a `company_pair` item with your suggestion. Only a person answ
 not propose two companies that only share a word or a group name: a group's companies stay
 apart unless the person ruled otherwise.
 
-For every item show: the raw value, the samples, how many rows it affects, the tool's
-suggestion and reason, and the allowed answers. Add your own reading where it helps, always
-labelled as a suggestion. Then ask.
+For every item show: the raw value, where it was seen (`seen_in`: each file > sheet, with
+the row numbers when a sheet has 10 rows of it or fewer), the samples, how many rows it
+affects, the tool's suggestion and reason, and the allowed answers. Every table you show in
+the sitting has a "Seen in" column, and a grouped question ("approve all ...") lists each item
+with its own source: with several input files the person cannot check an answer without
+knowing which file it came from. A held row shows its file, sheet and row. Add your own
+reading where it helps, always labelled as a suggestion. Then ask.
 
 Two items need extra care, because a wrong answer changes the counts:
 

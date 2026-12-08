@@ -116,7 +116,8 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   3. Sector items carry their sources too.
   4. `show` prints file name for held rows and the full "seen in" list for review items; ops log `review_queue` gets the same list (`source_file` / `source_sheet` columns or one `seen_in` column, decide at build time).
   5. SKILL.md: every question and every table the AI shows in the sitting has a "Seen in" column. A grouped question ("approve all ...") lists each item with its own source.
-- **Status:** FIX AGREED
+- **Built (P83):** his rulings "10 rows or fewer" and "Add seen_in column"; 4.2.0 (D96).
+- **Status:** FIXED (P83, D96)
 
 ### F03 - Degree and branch masters are not a closed standard
 
@@ -147,6 +148,7 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   2. **Then judge.** Run with that master and decide which of the script changes in steps 1, 3, 4 above are still needed. No skill edit is assumed.
 - **Found in the current master (P64):** `computer science` sits in group Engineering (`master/branches.csv`); by his rule it is a non-engineering course (B.Sc / BCA). `computer engineering` is merged into Computer Science and Engineering (D82), a B.Tech branch.
 - **Open question:** where the program group comes from: the degree (B.Sc = Arts and Science, branch has no group) or the branch (as today). He skipped this popup; ask again at the data step.
+- **Answered (P83):** "Degree". Already so in code since F10 (4.1.0).
 - **When (P64 popup):** "After the run". The research is the first fix job once the run and this list are complete.
 - **Status:** FIX AGREED (data first, code changes to be judged after)
 

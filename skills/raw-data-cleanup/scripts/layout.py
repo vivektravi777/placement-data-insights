@@ -44,22 +44,61 @@ class Run:
     def note(self, section, measure, value, note=""):
         self.summary.append((section, measure, value, note))
 
-    def item(self, field, key_parts, **kw):
+    def item(self, field, key_parts, source_row=None, where=None, **kw):
+        """A review question. One question covers a value wherever it appears: every file > sheet it is seen in is
+        kept in `seen` (fix F02), with source_row, a data row's number, or `where`, sightings counted elsewhere."""
         qid = "Q-" + short_hash(self.inst, field, *key_parts, n=6)
-        if any(i["queue_id"] == qid for i in self.items):
-            for i in self.items:
-                if i["queue_id"] == qid:
-                    i["rows_affected"] += kw.get("rows_affected", 0)
-            return qid
+        for i in self.items:
+            if i["queue_id"] == qid:
+                i["rows_affected"] += kw.get("rows_affected", 0)
+                sight(i, kw.get("source_file", ""), kw.get("source_sheet", ""), kw.get("rows_affected", 0), source_row)
+                for w in where or ():
+                    sight(i, *w)
+                return qid
         it = {"queue_id": qid, "table": "", "source_file": "", "source_sheet": "", "field": field,
               "raw_value": "", "rows_affected": 0, "blocks_rows": "yes", "suggestion": "",
               "suggestion_reason": "", "suggested_by": "rule", "confidence": "low", "samples": "",
               "options": "", "ai_may_decide": "no", "confirm": "no", "store": {}}
         it.update(kw)
+        it["seen"], it["seen_in"] = [], ""
+        sight(it, it["source_file"], it["source_sheet"], kw.get("rows_affected", 0), source_row)
+        for w in where or ():
+            sight(it, *w)
+        if not it["source_file"] and it["seen"]:
+            it["source_file"], it["source_sheet"] = it["seen"][0][0], it["seen"][0][1]
         if not it["suggestion"]:
             it["suggested_by"] = ""        # nothing was suggested; the skill's AI may suggest in the sitting
         self.items.append(it)
         return qid
+
+
+ROWS_LISTED_UP_TO = 10     # fix F02: a sheet with this many rows of a question or fewer lists their row numbers
+
+
+def sight(it, file, sheet, n=0, rows=None):
+    """Add a file > sheet where a question's value was seen: n rows, and their row numbers when known.
+    `rows` is one row number or a list of them. Keeps it["seen_in"], the text the person reads, up to date."""
+    if not file:
+        return
+    rows = [] if rows is None else (list(rows) if isinstance(rows, (list, tuple)) else [rows])
+    for s in it["seen"]:
+        if s[0] == file and s[1] == sheet:
+            break
+    else:
+        s = [file, sheet, 0, []]
+        it["seen"].append(s)
+    s[2] += n
+    s[3] = (s[3] + [r for r in rows if r not in s[3]])[:ROWS_LISTED_UP_TO + 1]
+    parts = []
+    for f, sh, k, rs in it["seen"]:
+        where = "%s > %s" % (f, sh) if sh else f
+        if rs and len(rs) == k and k <= ROWS_LISTED_UP_TO:
+            parts.append("%s (row%s %s)" % (where, "s" if k > 1 else "", ", ".join(str(r) for r in sorted(rs))))
+        elif k:
+            parts.append("%s (%d rows)" % (where, k) if k > 1 else "%s (1 row)" % where)
+        else:
+            parts.append(where)
+    it["seen_in"] = "; ".join(parts)
 
 
 def current_layouts(master, institute_id):

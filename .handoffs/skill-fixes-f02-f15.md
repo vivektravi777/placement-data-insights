@@ -35,6 +35,9 @@ Build thread (P79 to P81, popup choices):
 - F14: "Point at tests/master" (the not-prefilled test); "Keep, add header check"; "CHANGELOG line only" (no version bump).
 - F05: "Person gives, tool suggests". F07: "Build the split". F06: "Yes, read counts only".
 - Batch 3 (P82): F10 "Drop it"; F11 "Ask at its rerun" (no INS0001 row saved); F12 "new: prefix", "No, person only".
+- Batch 4 (P83): F02 "<=10 rows per sheet", "Add seen_in column"; F03 group "Degree"; order "F02 now, then F03 here".
+- After F02: "Commit now"; F03 scope "Core set" (~40 common UG/PG degrees, AICTE engineering branches, common
+  non-engineering majors); proposal place "docs/f03-proposal/" (CSVs + short README, in git); "Hand off, fresh thread".
 - Each batch: "Commit, then ..." (he chose the commit each time). After batch 2: "Commit, then hand off".
 
 ## 3. Done
@@ -48,7 +51,9 @@ Build thread (P79 to P81, popup choices):
 - [x] Batch 2, F05 F06 F07 = raw-data-cleanup 4.0.0 (D94). 195 tests OK. Demo compare in
       `skills/raw-data-cleanup-workspace/step-17/`: shared columns unchanged; only the intended differences.
 - [x] Batch 3, F10 F11 F12 F13 = raw-data-cleanup 4.1.0 (D95). 200 tests OK. Demo compare in `step-18/`: upload
-      identical; ops log differs only in two answer-format texts and the pay README line. Not committed yet.
+      identical; ops log differs only in two answer-format texts and the pay README line. Committed ea254d8.
+- [x] Batch 4 part 1, F02 = raw-data-cleanup 4.2.0 (D96). 201 tests OK; upload identical; review_queue gains
+      `seen_in`, sector rows gain their first file. Committed (see git log).
 
 ## 4. Next (in order)
 
@@ -58,10 +63,14 @@ Build thread (P79 to P81, popup choices):
    gives 192 OK with no harness. Touches `tests/` only, not the skill.
 2. [x] (P81, D94, 4.0.0: 195 OK, not committed yet) Batch 2, upload columns: F05 (`pay_lpa_2`, higher pay in median and bands), F06 (drop `employer_type` from the
    upload), F07 (first read the existing `run_summary` line "AI answers to confirm"; build only if it is not enough).
-3. [x] (P82, D95, 4.1.0: 200 OK, not committed yet) Batch 3, master lists: F10 (test, then drop `program_group` from `branches.csv` if unused), F11 (remove the general
+3. [x] (P82, D95, 4.1.0: 200 OK, commit ea254d8) Batch 3, master lists: F10 (test, then drop `program_group` from `branches.csv` if unused), F11 (remove the general
    row `computer engineering`; save INS0001's own answer first if its files use it), F12 (confirm before adding a new
    sector or role family), F13 (remove `settings.csv`, numbers become constants in code).
-4. Batch 4: F02 (source file and sheet on every question), F03 (closed degree and branch lists).
+4. Batch 4: [x] F02 (4.2.0, D96). F03 (closed degree and branch lists): data first. Research UGC degrees and AICTE
+   branches, propose standard lists + spellings + degree-branch link; he confirms; then judge code changes.
+   The group source is settled: degree (P83). Scope: core set. Output: `docs/f03-proposal/` (standard degrees,
+   standard branches, spellings, degree-branch link, README). Master untouched until he confirms. AI-researched
+   values are proposals: he confirms each list. Mark each row's source (UGC / AICTE / common use).
 5. Batch 5, F15: delete `skills/raw-data-cleanup-workspace/` `skill-snapshot/` and `step-01` to `step-15`, then
    `step-16` once batch 1 is proven. Not recoverable: ask him before deleting.
 6. After all batches: a fresh thread verifies (R5 step 5). Then rerun INS0001 (pass 1, since F11 adds a

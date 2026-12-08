@@ -8,7 +8,7 @@ import hashlib
 import os
 import re
 
-from master import norm, tidy, short_hash
+from master import norm, tidy, short_hash, HEADER_SCAN_ROWS, PAY_RUPEES_FROM
 from read_file import read_file
 from xlsx_io import index_to_col
 
@@ -363,7 +363,7 @@ def _pair_shape(sheet, grid, r, upper, lower):
 def find_tables(run, table, file, sheet, grid):
     """Return resolved tables: dicts with header rows, labels and the data row range."""
     m = run.master
-    scan = int(m.setting("header_scan_rows", 50))
+    scan = HEADER_SCAN_ROWS
     known_sigs = {l["header_signature"] for l in m.layouts_for(run.inst, table)}
 
     def strong(labels):
@@ -920,7 +920,7 @@ def _map_columns(run, table, file, sheet, grid, t, cols, where):
                              store={"kind": "answer", "key": key, "question": "graduating year"})
                     pending = True
         # ---- pay unit and ranges
-        rupees_from = m.setting("pay_rupees_from", 100000)
+        rupees_from = PAY_RUPEES_FROM
 
         def big(v):         # fixed rule: this size can only be rupees per year, so no unit question is needed
             first = first_number(v)

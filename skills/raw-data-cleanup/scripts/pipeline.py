@@ -182,8 +182,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         pieces = [x for x in re.split(r"\s*(?:/|,|&|\band\b)\s*", s(row.get("pay")), flags=re.I) if x.strip()]
         if len(pieces) != 2:
             return None
-        got = [clean.parse_pay(x, row.get("pay_unit"), "", m.setting("pay_rupees_from", 100000),
-                               m.setting("pay_lpa_max", 200), m.setting("pay_lpa_min", 0.5))[0] for x in pieces]
+        got = [clean.parse_pay(x, row.get("pay_unit"), "", master.PAY_RUPEES_FROM,
+                               master.PAY_LPA_MAX, master.PAY_LPA_MIN)[0] for x in pieces]
         return None if None in got else got
 
     def two_pay_hint(row):
@@ -227,9 +227,9 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             pay, pay_note = None, ""
         else:
             pay, pay_note, problem = clean.parse_pay(
-                row["pay"], row.get("pay_unit"), row.get("pay_range_rule"), m.setting("pay_rupees_from", 100000),
-                float("inf") if row.get("pay_confirmed") else m.setting("pay_lpa_max", 200),
-                0 if row.get("pay_confirmed") else m.setting("pay_lpa_min", 0.5))
+                row["pay"], row.get("pay_unit"), row.get("pay_range_rule"), master.PAY_RUPEES_FROM,
+                float("inf") if row.get("pay_confirmed") else master.PAY_LPA_MAX,
+                0 if row.get("pay_confirmed") else master.PAY_LPA_MIN)
             if pay is None:
                 if row.get("pay_by_person"):
                     # a typed pay must fit the LPA range like any other (ruling P40): the person is asked again
@@ -246,9 +246,9 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         if row.get("pay2") not in (None, ""):
             # fix F05: the second company's pay, typed by a person with keep=both. Read like any typed pay (rulings P35, P40)
             pay2, _, problem = clean.parse_pay(
-                row["pay2"], "lpa", "", m.setting("pay_rupees_from", 100000),
-                float("inf") if row.get("pay_confirmed") else m.setting("pay_lpa_max", 200),
-                0 if row.get("pay_confirmed") else m.setting("pay_lpa_min", 0.5))
+                row["pay2"], "lpa", "", master.PAY_RUPEES_FROM,
+                float("inf") if row.get("pay_confirmed") else master.PAY_LPA_MAX,
+                0 if row.get("pay_confirmed") else master.PAY_LPA_MIN)
             if pay2 is None:
                 return "held", "pay_unreadable", ("Second pay (pay2): %s. It must be in LPA; give it again, with "
                                                   "pay_confirmed=yes if it really is the pay" % problem)
@@ -295,7 +295,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         else:
             run.item("branch", [text], table=table, source_file=row["file"], source_sheet=row["sheet"], raw_value=text,
                      rows_affected=1, suggestion="", suggestion_reason="Branch text is not in the master for this institute. Short codes are never guessed",
-                     options="Full branch name[|program group]  or  left_blank",
+                     options="Full branch name  or  left_blank",
                      store={"kind": "branch", "alias": text})
 
     p_parts = []
@@ -1058,8 +1058,8 @@ def company_combining(res, state, decisions):
 
 def build_summaries(res):
     m = res.m
-    window = int(m.setting("recruiter_window_years", 2))
-    min_batch = int(m.setting("min_batch_records", 30))
+    window = master.RECRUITER_WINDOW_YEARS
+    min_batch = master.MIN_BATCH_RECORDS
     bands = m.t["salary_bands"]
     by_company, by_year, recruiters_in, two_offers = {}, {}, {}, {}
     for p in res.placements:
@@ -1217,7 +1217,7 @@ README = [
     ("Salary bands", "A band includes its lower edge and excludes its upper edge: 4.0 falls in 4-6. A record "
                      "with no pay (from a counts sheet a person chose to expand) is in students_placed but in no band."),
     ("Pay", "Every pay is in LPA. A number of 100000 or more is rupees per year and is divided by 100000 "
-            "(change_log rule pay_unit_converted). A result above 200 LPA or below 0.5 LPA is held for a person. Limits are in master/settings.csv."),
+            "(change_log rule pay_unit_converted). A result above 200 LPA or below 0.5 LPA is held for a person. The limits are fixed in the tool's code."),
     ("Never done by the tool", "Removing identical rows (unless a person chose merge for one year in two sources), filling a missing pay, reading (I) as internship, choosing between two companies in one cell, splitting a row into two, matching people across files."),
 ]
 
@@ -1408,7 +1408,7 @@ def earlier_answer(other, m, state, it):
         orow, _ = other.find_institute(state.get("institute_name", ""))
         r = other.branch_lookup(st["alias"], orow["institute_id"] if orow else "")
         if r:
-            return "%s|%s" % (r["branch"], r["program_group"]) if r["program_group"] else r["branch"]
+            return r["branch"]
     return ""
 
 
@@ -1658,8 +1658,8 @@ def default_out(out_dir, inputs):
 
 
 def pass1(master_dir, inst, placements, alumni, out_dir=None, run_dir=None, now=None, suggest_from=None):
-    if suggest_from and not os.path.isfile(os.path.join(suggest_from, "settings.csv")):
-        raise SystemExit("--suggest-from is not a master folder: %s (it has no settings.csv)" % suggest_from)
+    if suggest_from and not master.is_master(suggest_from):
+        raise SystemExit("--suggest-from is not a master folder: %s (it has no companies.csv)" % suggest_from)
     if run_dir:
         state = load_state(run_dir)
     else:
@@ -1870,7 +1870,7 @@ def main(argv=None):
         for p in a.placements + a.alumni:
             if not os.path.isfile(p):
                 ap.error("not a file: %s" % p)
-        if not a.run and not os.path.isfile(os.path.join(a.master, "settings.csv")):
+        if not a.run and not master.is_master(a.master):
             ap.error("not a master folder: %s" % a.master)
         try:
             run_dir, path, res = pass1(a.master, a.institute, a.placements, a.alumni, a.out, a.run,

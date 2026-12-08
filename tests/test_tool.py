@@ -54,8 +54,8 @@ def demo_answer(item):
     if f == "offer_tag":
         return ("changed", "part_of_name", "Asha", "")
     if f == "branch":
-        name = {"cse": "Computer Science and Engineering|Engineering",
-                "ece": "Electronics and Communication Engineering|Engineering"}.get(raw)
+        name = {"cse": "Computer Science and Engineering",
+                "ece": "Electronics and Communication Engineering"}.get(raw)
         return ("changed", name, "Asha", "") if name else None
     if f == "degree":
         return ("changed", "Integrated Dual Programme|Bachelor|Engineering|integrated dual programme", "Asha", "")
@@ -1335,7 +1335,7 @@ class Rules(unittest.TestCase):
         # his ruling (P59): one standard Indian name per branch; raw spellings are aliases of it
         cse = "Computer Science and Engineering"
         for raw, std in (("Computer Science & Engineering", cse), ("Computer Science Engineering", cse),
-                         ("Computer Engineering", cse), ("Computer Science", "Computer Science"),
+                         ("Computer Science", "Computer Science"),
                          ("Electronics & Communication Engineering", "Electronics and Communication Engineering"),
                          ("Electrical & Electronics Engineering", "Electrical and Electronics Engineering"),
                          ("Electrical Engineering", "Electrical Engineering"), ("Mechanical", "Mechanical Engineering"),
@@ -1343,6 +1343,8 @@ class Rules(unittest.TestCase):
             self.assertEqual(self.m.branch_lookup(master_norm(raw), "")["branch"], std, raw)
         names = {r["branch"] for r in self.m.t["branches"]}
         self.assertNotIn("Computer Science Engineering", names)
+        # fix F11: no general row merges Computer Engineering into CSE; each institute is asked in its own sitting
+        self.assertIsNone(self.m.branch_lookup(master_norm("Computer Engineering"), ""))
         self.assertNotIn("Computer Engineering", names)
 
     def test_founder_titles(self):
@@ -1797,7 +1799,7 @@ class RealTestReadiness(Base):
         from master import HEADERS
         files = sorted(f for f in os.listdir(os.path.join(SKILL, "master")) if f.endswith(".csv"))
         self.assertEqual(files, sorted(k + ".csv" for k in HEADERS))
-        self.assertEqual(len(files), 21)                                     # 21 since 3.5.0: company_pairs
+        self.assertEqual(len(files), 20)                  # 21 since 3.5.0 (company_pairs); 20 since 4.1.0 (F13: no settings)
         # the tests' starter master has the same lists, with the headings the code writes
         self.assertEqual(sorted(f for f in os.listdir(TEST_MASTER) if f.endswith(".csv")), files)
         for f in files:
@@ -2061,7 +2063,7 @@ class UploadSchema(Base):
                                                  "2022-23,B.Tech,CSE,Globex Engineering,7\n")
         res = self.start([path])
         branch = [i for i in res.pending_items if i["field"] == "branch"][0]
-        self.decide(branch, "changed", "Computer Science and Engineering|Engineering")
+        self.decide(branch, "changed", "Computer Science and Engineering")
         res = self.again()
         first = sorted(r["placement_id"] for r in res.placements)
         self.assertEqual(len(first), 3)
@@ -2071,7 +2073,7 @@ class UploadSchema(Base):
         self.assertEqual(len([i for i in first if i.endswith("-02")]), 1)          # the identical repeat
         decide.undo(self.run_dir, [branch["queue_id"]], "Asha")
         branch = [i for i in self.again().pending_items if i["field"] == "branch"][0]
-        self.decide(branch, "changed", "Computer Engineering|Engineering")         # the same cells read another way
+        self.decide(branch, "changed", "Computer Engineering")         # the same cells read another way
         res = self.again()
         self.assertEqual({r["branch"] for r in res.placements}, {"Computer Engineering"})
         self.assertEqual(sorted(r["placement_id"] for r in res.placements), first)
@@ -2158,8 +2160,7 @@ class DegreeInBranch(Base):
 
     def test_a_known_branch_that_looks_like_a_degree_is_not_split(self):
         m = Master(self.master)
-        m.t["branches"].append({"institute_id": self.inst, "alias": "ba economics", "branch": "Economics",
-                                "program_group": "Arts and Science"})
+        m.t["branches"].append({"institute_id": self.inst, "alias": "ba economics", "branch": "Economics"})
         m.save("branches")
         r = clean.read_program(Master(self.master), self.inst, None, "BA Economics")
         self.assertEqual((r["degree"], r["branch"]), ("", "Economics"))
@@ -2732,6 +2733,78 @@ class AiSuggestions(Base):
         m.save("companies")
         res = self.start([], [self.write("a.csv", self.ALUMNI + self.ROWS)])
         self.assertIn("Company with two sectors|Northwind Systems", self.notes(res))
+
+
+# ============================================================ batch 3: master lists (F10, F11, F12, F13)
+
+class MasterLists(Base):
+    """F10: the program group comes from the degree alone. F12: a new sector or role family only by a person, as new:.
+    F13: the fixed numbers live in the code (rulings P82, D95)."""
+    ALUMNI = "Alumni ID,Program,Batch,Company,Designation\n"
+    def items(self, res, field):
+        return [i for i in res.pending_items if i["field"] == field]
+
+    def test_a_bare_branch_takes_its_group_from_the_degree_answer(self):
+        m = Master(self.master)                    # this branch's degree was never answered for the institute
+        m.t["layout_answers"] = [r for r in m.t["layout_answers"]
+                                 if r["question_key"] != clean.gap_key("degree", "Computer Science")]
+        m.save("layout_answers")
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,Computer Science,2020,Northwind Systems,Analyst\n")])
+        gap = self.items(res, "missing_degree")[0]
+        self.decide(gap, "changed", "B.Sc")
+        a = self.again().alumni[0]
+        # before F10 the branch row's group (Engineering) won over the degree's
+        self.assertEqual((a["degree"], a["branch"], a["program_group"]), ("B.Sc", "Computer Science", "Arts and Science"))
+
+    def test_a_branch_answer_takes_no_group(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,B.Tech Quantum Plumbing,2020,Northwind Systems,Analyst\n")])
+        br = self.items(res, "branch")[0]
+        with self.assertRaises(decide.DecisionError):
+            self.decide(br, "changed", "Quantum Plumbing|Engineering")
+        self.decide(br, "changed", "Quantum Plumbing")
+        a = self.again().alumni[0]
+        self.assertEqual((a["branch"], a["program_group"]), ("Quantum Plumbing", "Engineering"))
+        self.assertEqual(list(Master(self.master).t["branches"][-1]), ["institute_id", "alias", "branch"])
+
+    def test_a_sector_not_in_the_list_is_refused_with_the_closest(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,MBA,2020,Northwind Systems,Analyst\n")])
+        sector = self.items(res, "sector")[0]
+        with self.assertRaises(decide.DecisionError) as e:
+            self.decide(sector, "changed", "IT Service")                   # a near miss never becomes a new sector
+        self.assertIn("IT Services", str(e.exception))
+        self.assertIn("new:IT Service", str(e.exception))
+        with self.assertRaises(decide.DecisionError):
+            self.decide(sector, "changed", "new:Space Tech", by="Claude", reason="rockets")   # an AI never adds one
+        before = len(Master(self.master).t["sectors"])
+        self.decide(sector, "changed", "it services")                      # the list's own spelling is kept
+        self.assertEqual(len(Master(self.master).t["sectors"]), before)
+        cid = sector["store"]["company_id"]
+        self.assertEqual(Master(self.master).company[cid]["sector"], "IT Services")
+
+    def test_a_person_adds_a_new_sector_and_role_family_with_new(self):
+        res = self.start([], [self.write("a.csv", self.ALUMNI + "id-1,MBA,2020,Northwind Systems,Growth Wrangler\n")])
+        self.decide(self.items(res, "sector")[0], "changed", "new:Space Tech")
+        role = [i for i in self.items(res, "role") if i["raw_value"] == "Growth Wrangler"][0]
+        with self.assertRaises(decide.DecisionError) as e:
+            self.decide(role, "changed", "Growth Wrangler|Marketting")
+        self.assertIn("Marketing", str(e.exception))
+        with self.assertRaises(decide.DecisionError):
+            self.decide(role, "changed", "Growth Wrangler|new:Growth", by="Claude", reason="growth roles")
+        self.decide(role, "changed", "Growth Wrangler|new:Growth")
+        m = Master(self.master)
+        self.assertIn("Space Tech", [r["sector"] for r in m.t["sectors"]])
+        self.assertIn("Growth", [r["role_family"] for r in m.t["role_families"]])
+        a = self.again().alumni[0]
+        self.assertEqual((a["sector"], a["role_family"]), ("Space Tech", "Growth"))
+
+    def test_the_fixed_numbers_are_in_the_code(self):
+        import master as master_module
+        self.assertEqual((master_module.RECRUITER_WINDOW_YEARS, master_module.MIN_BATCH_RECORDS,
+                          master_module.HEADER_SCAN_ROWS, master_module.CLOSE_MATCH_RATIO, master_module.PAY_RUPEES_FROM,
+                          master_module.PAY_LPA_MAX, master_module.PAY_LPA_MIN), (2, 30, 50, 0.88, 100000, 200, 0.5))
+        self.assertTrue(master_module.is_master(self.master))
+        self.assertFalse(master_module.is_master(self.tmp))
+        self.assertFalse(os.path.exists(os.path.join(self.master, "settings.csv")))
 
 
 # ============================================================ step 11: heading words and the heading row

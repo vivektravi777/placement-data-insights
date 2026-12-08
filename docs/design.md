@@ -161,11 +161,11 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/companies.csv` | Empty | Yes |
 | `master/company_aliases.csv` | Empty | Yes |
 | `master/company_pairs.csv` (3.5.0) | Empty | Yes: same / different answers about two companies |
-| `master/sectors.csv` | A general sector list | Rarely |
+| `master/sectors.csv` | A general sector list | Rarely: a person only, as `new:` (F12) |
 | `master/degrees.csv` | Common degree codes and spellings | Yes |
-| `master/branches.csv` (has `institute_id` column) | Common full branch names | Yes; short codes per institute |
+| `master/branches.csv` (has `institute_id` column; no program group since 4.1.0, F10) | Common full branch names; no general row merges two branches (F11) | Yes; short codes per institute |
 | `master/roles.csv` | Empty | Yes |
-| `master/role_families.csv` | A general family list | Rarely |
+| `master/role_families.csv` | A general family list | Rarely: a person only, as `new:` (F12) |
 | `master/seniority_rules.csv` | Level keywords. Founder and owner words are not levels; founder titles get role family Founder | Yes; title rows from the `seniority` question |
 | `master/founder_titles.csv` | Founder, Co-founder, Owner, Business Owner, Proprietor, Entrepreneur; exclusions such as Business Analyst, Product, Process and Solution Owner (P25, P46) | Fixed rule; new founder-like titles are asked as `role` items |
 | `master/offer_tags.csv` | Placement tags: P, PPO, I+PPO, P&I. Internship-only words: Internship, Intern, Internship only. `(I)` is in neither list | Yes |
@@ -175,7 +175,6 @@ Start with general lists only. Nothing is pre-filled from any institute's data.
 | `master/layouts.csv` | Empty | Yes; one row per confirmed layout |
 | `master/layout_answers.csv` | Empty | Yes; one row per table-level answer (header row, pay unit, year meaning, shape, acknowledged gaps) |
 | `master/held_decisions.csv` | Empty | Yes; row-level rulings such as how to split a two-company cell |
-| `master/settings.csv` | Recruiter window 2 years; minimum batch 30; pay: 100000 or more is rupees per year, results above 200 LPA or below 0.5 LPA are held | By ruling only |
 
 `master/` is the team's one shared memory and lives in git (P32, P46), real company names
 included. The skill pulls before a run and, on the person's yes, commits and pushes `master/`
@@ -527,7 +526,7 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 25 | Pay text with a mark | `~6`, `6+`, `6?`, `(6)`, `6%`, `>6` are unreadable and held | The mark changes the meaning; dropping it would be a guess |
 | 26 | Year headings on a wide sheet | "2021-22" is read as 2022. A single year ("2022") is asked once: graduating or start | Same rule as a single year anywhere else (16.5) |
 | 27 | Order of new companies | The commonest name in the run is settled first; a rarer look-alike is the one asked | Otherwise a one-off spelling could become the company |
-| 28 | Pay in one form (P33) | 100000 or more is rupees per year, divided by 100000, logged as `pay_unit_converted`. This holds under an LPA heading too, but not where the unit is stated as rupees per month. A result above 200 LPA is held (`pay_unreadable`): 45000 under an LPA heading, or a rare package. A pay typed by a person in a held-row decision is not checked against the limits again, but the 100000 rule still applies to it: `pay=800000` is 8 LPA (ruled in P35). The numbers are in `master/settings.csv` | The 100000 line is Vivek's ruling. The 200 LPA limit and "not for monthly" are Claude's details: say if wrong |
+| 28 | Pay in one form (P33) | 100000 or more is rupees per year, divided by 100000, logged as `pay_unit_converted`. This holds under an LPA heading too, but not where the unit is stated as rupees per month. A result above 200 LPA is held (`pay_unreadable`): 45000 under an LPA heading, or a rare package. A pay typed by a person in a held-row decision is not checked against the limits again, but the 100000 rule still applies to it: `pay=800000` is 8 LPA (ruled in P35). The numbers are constants in `scripts/master.py` (F13, 4.1.0) | The 100000 line is Vivek's ruling. The 200 LPA limit and "not for monthly" are Claude's details: say if wrong |
 | 30 | Two-row headings | The second row must be all text (or years). Without merged cells or two known field names, the tool never joins two rows on its own | The first data row was being read as part of the heading |
 | 31 | A record ID given in a held-row decision | Refused if any other row already has that ID; the row stays held | One UUID = one alumnus; the upload must never hold one ID twice |
 | 32 | A year given in a held-row decision | Taken as the graduating year exactly as typed, even on a sheet whose years mean "start" | The question asks for the graduating year |
@@ -539,7 +538,7 @@ cautious side (ask or hold). Rows 6, 9, 14 and 18 are judgement calls, not cauti
 | 37 | Two people add to one master list | `.gitattributes` (`merge=union`) keeps both people's rows; an exact repeat is read once | Otherwise every shared sitting ends in a git conflict |
 | 38 | Known limit: two different answers for one entry | If two people give one company two sectors, both rows stay after the merge and the later row wins | Since 3.2.0 `run_summary` warns when one company has two sectors |
 | 39 | Two people add an institute at the same time | Both get the same next ID (`INS0003`). The tool stops with a clear message until a person gives one of them a new ID | A shared ID would mix two institutes' answers |
-| 40 | Lower pay limit (P35, fourth check) | A result below 0.5 LPA is held (`pay_unreadable`): `6` under a rupees-per-year heading is 6 rupees a year. Zero is checked after rounding, so a pay of 0 never reaches the upload. Not applied to a pay typed by a person. `pay_lpa_min` in `master/settings.csv` | The 0.5 figure is Claude's detail: say if wrong |
+| 40 | Lower pay limit (P35, fourth check) | A result below 0.5 LPA is held (`pay_unreadable`): `6` under a rupees-per-year heading is 6 rupees a year. Zero is checked after rounding, so a pay of 0 never reaches the upload. Not applied to a pay typed by a person. `PAY_LPA_MIN` in `scripts/master.py` (F13, 4.1.0) | The 0.5 figure is Claude's detail: say if wrong |
 | 41 | Unit glued to the number | `6LPA`, `6lakhs`, `45000pm` and `6 L` state the cell's unit, the same as `6 LPA`. A lone L counts only straight after a number. `1.2 L per month` is held like `1.2 lakh per month` | `6LPA` under a rupee heading was becoming 0.0001 LPA |
 | 42 | Small rupee amounts written as text | `Rs 45000`, `Rs45000` and `45,000/-` (rupees, but per year or per month is not said) are asked once for the column, like a bare number. The question names any values of 100000 or more in the column, because a per-month answer covers them too | Every such row was held one by one |
 | 43 | A pay range and the 100000 rule | The rule looks at the lower end of the range, never at a worked-out middle. `50000-150000` is not converted by size under any range rule | The answer `middle` was turning it into 1 LPA while `lower` held it |

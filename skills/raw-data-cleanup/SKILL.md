@@ -66,7 +66,7 @@ During a run, never edit, by any means (edit tools, shell commands, scripts):
 - `SKILL.md`, `CHANGELOG.md`, `references/`, anything in `scripts/`
 - the fixed rule files in `master/`: `placeholders.csv`, `seniority_rules.csv` (except the
   title rows `decide.py` saves),
-  `salary_bands.csv`, `settings.csv`, `sectors.csv`, `role_families.csv`, `offer_tags.csv`,
+  `salary_bands.csv`, `sectors.csv`, `role_families.csv`, `offer_tags.csv`,
   `founder_titles.csv`, `column_words.csv`, `place_words.csv` (except the places `decide.py`
   saves)
 
@@ -78,7 +78,10 @@ learned lists (`companies`, `company_aliases`, `roles`, `branches`, `degrees`,
 `column_aliases`, `layouts`, `layout_answers`, `held_decisions`, `institutes`), and a decision
 may add one row to `sectors`, `role_families` or `offer_tags`, a title row to
 `seniority_rules`, or a place to `place_words`. That is the
-person deciding, through the script, never you editing a file.
+person deciding, through the script, never you editing a file. A new sector or role family is
+saved only when a person writes it as `new:Name`; an AI answers from the lists or `Unknown`.
+The tool's fixed numbers (pay limits, recruiter window, minimum batch) are in its code, not in
+`master/`.
 
 **When a run shows the tool itself is wrong** (a script crashes, a rule gives a wrong
 result, a case is missing), do not fix it. Log it and carry on with what still works:

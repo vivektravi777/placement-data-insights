@@ -23,7 +23,8 @@ HEADERS = {
                       "moved_aliases", "added_alias", "decided_by", "decided_on"],
     "sectors": ["sector"],
     "degrees": ["alias", "degree", "degree_level", "program_group"],
-    "branches": ["institute_id", "alias", "branch", "program_group"],
+    # fix F10: no program_group here. The group of a row comes from its degree (master/degrees.csv) alone
+    "branches": ["institute_id", "alias", "branch"],
     "roles": ["alias", "role", "role_family", "decided_by", "verified"],
     "role_families": ["role_family"],
     "seniority_rules": ["kind", "text", "level", "decided_by", "verified"],
@@ -38,7 +39,6 @@ HEADERS = {
                 "mapping", "year_source", "pay_unit", "pay_range_rule", "shape", "confirmed_by", "confirmed_on"],
     "layout_answers": ["institute_id", "question_key", "question", "answer", "decided_by", "decided_on"],
     "held_decisions": ["institute_id", "held_id", "decision", "value", "decided_by", "decided_on"],
-    "settings": ["key", "value"],
 }
 
 AI_CORE = re.compile(r"^(ai|bot|llm|assistant|agent|copilot|codex|openai|anthropic|opus|sonnet|haiku|"
@@ -71,6 +71,22 @@ AUTO_ADDED_NOTE = "Added by pass 1; confirmed when a person answers its sector"
 def auto_added(row):
     """A company pass 1 saved that no person has confirmed yet."""
     return bool(row) and row.get("note", "") == AUTO_ADDED_NOTE and row.get("verified", "") != "yes"
+
+
+# fix F13: fixed numbers of the tool, kept here in one place (master/settings.csv is gone). Changing one is a code
+# change through skill-creator, with a CHANGELOG line.
+RECRUITER_WINDOW_YEARS = 2      # recruiter_status looks at the last this-many graduating years (New, Repeat, Stopped)
+MIN_BATCH_RECORDS = 30          # batch_summary marks a graduating year with fewer records than this as thin
+HEADER_SCAN_ROWS = 50           # rows at the top of a sheet searched for the heading row
+CLOSE_MATCH_RATIO = 0.88        # two company names this similar (0 to 1) are offered as a possible pair
+PAY_RUPEES_FROM = 100000        # a pay of this or more is rupees per year, whatever the heading says (fixed rule)
+PAY_LPA_MAX = 200               # a pay above this many LPA is held for a person
+PAY_LPA_MIN = 0.5               # a pay below this many LPA is held for a person
+
+
+def is_master(folder):
+    """A folder is a master folder when it holds the company list."""
+    return os.path.isfile(os.path.join(folder, "companies.csv"))
 
 
 PROGRAM_GROUPS = ["Engineering", "Management", "Design", "Arts and Science", "Other"]
@@ -154,7 +170,6 @@ class Master:
 
     def _index(self):
         t = self.t
-        self.settings = {r["key"]: r["value"] for r in t["settings"]}
         self.company_by_alias = {r["alias"]: r["company_id"] for r in t["company_aliases"]}
         self.company = {r["company_id"]: r for r in t["companies"]}
         self.pairs = {(r["company_id_a"], r["company_id_b"]): r for r in t["company_pairs"]}
@@ -190,12 +205,6 @@ class Master:
         self.held = {(r["institute_id"], r["held_id"]): r for r in t["held_decisions"]}
         self.answers = {(r["institute_id"], r["question_key"]): r["answer"] for r in t["layout_answers"]}
         self.answer_rows = {(r["institute_id"], r["question_key"]): r for r in t["layout_answers"]}
-
-    def setting(self, key, default):
-        try:
-            return float(self.settings[key])
-        except (KeyError, ValueError):
-            return default
 
     # ------------------------------------------------------------ institutes
     def find_institute(self, name_or_id):

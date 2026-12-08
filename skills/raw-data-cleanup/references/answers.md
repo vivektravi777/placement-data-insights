@@ -35,12 +35,12 @@ Values use a plain `|` between parts. Put the whole value in double quotes.
 | `one_company` | `one` (approve: the cell is the company and a place, as in `Acme Systems\|India`; the place is logged, never a company) or `two` (two companies: the row is held as `two_companies_in_cell`). Places are in `master/place_words.csv` |
 | `company` | Asked when a name is close to a known company, or one name contains the other (`Vantorix Technology Solutions` and `Vantorix`; a hiring track like `Vantorix NextGen` may be its own company). Several at once: `--id Q-1,Q-2`. Usually no value: `approved` = same as the suggested company, `rejected` = a different, new company. To point at another known company: `changed` with its `company_id`. When the new spelling is the full name and the known one is short (initials, an older name): `changed` with `company_id\|Full name`, and the company takes that name; its old name stays a spelling. `rejected` is remembered: the two are never asked about again |
 | `degree` | `"Degree\|level\|group"`, for example `"B.Tech\|Bachelor\|Engineering"`. When the text also holds a branch, add the part that is the degree: `"B.Tech\|Bachelor\|Engineering\|b tech"`. When the text is only a branch: `"branch_only:Full branch name"` |
-| `branch` | `"Full branch name"` or `"Full branch name\|Program group"` |
+| `branch` | `"Full branch name"` only. Its program group comes from the row's degree, never from the branch |
 | `missing_degree` | A degree known in `master/degrees.csv` (`B.Tech`, `btech`), or `approved` to take the suggestion |
 | `missing_branch` | A branch name, or `approved` to take the suggestion |
 | `company_pair` | Two companies already in master that may be one (fix F04): one is the initials of the other, one name starts or ends with the other, or the AI proposed the pair with a reason. `approved` = merge, keeping the suggested company. `changed` with the `company_id` to keep (one of the two), or `company_id\|Full name` to keep it under its full name. `changed` with `different` (or `rejected`) = two companies; the pair is never asked again. A merge points every spelling of the other company to the kept one and removes the other's row; a sector a person gave only to the other moves to the kept one. Only a person answers |
-| `sector` | A sector from `master/sectors.csv`, a new sector, or `not_a_company`. The sector `Education` marks the employer as a college; it then stays out of the employer insights |
-| `role` | `"Role\|Role family"`. `--decision unknown` keeps the title with role family `Unknown` |
+| `sector` | A sector from `master/sectors.csv`, or `not_a_company`. A sector not in the list is refused with the closest ones (`IT Service` shows `IT Services`); a person adds a truly new one as `new:Space Tech`. An AI never adds one: it answers from the list or `Unknown`. The sector `Education` marks the employer as a college; it then stays out of the employer insights |
+| `role` | `"Role\|Role family"`, the family from `master/role_families.csv`. A family not in the list is refused with the closest ones; a person adds a new one as `"Role\|new:Family"`. An AI never adds one. `--decision unknown` keeps the title with role family `Unknown` |
 | `seniority` | Asked for a title no level word places ("Software Engineer"): `Entry`, `Mid`, `Senior` or `Leadership`, the level the job market gives that title. `--decision unknown` saves `Unknown`. Saved as a title row in `master/seniority_rules.csv`, never asked again. Founder titles are not asked |
 | Confirm list (`ROUND 6`) | An answer an AI saved for `sector`, `role` or `seniority`: `approved` makes it verified (`decided_by` the person, `verified yes`); `changed` gives the right value. A person only. Several at once: `--id Q-1,Q-2` |
 | Held row | `"company=...;pay=...;year=..."` (only the fields that change). A row is never split in two (see `two_companies_in_cell` in section 3). Alumni: `"record_id=..."`, `"batch=2021"` |
@@ -121,7 +121,7 @@ as they were. Undo of a `company` answer with a full name gives the company its 
 decisions made in this run, and only under a person's name. Never fix a wrong answer by
 editing a master file.
 
-Limit: undo removes the answer, not everything that grew from it. A new sector name typed by
-mistake stays in `master/sectors.csv`, and a company created under an undone answer stays in
+Limit: undo removes the answer, not everything that grew from it. A new sector or role family a
+person added with `new:` stays in its list, and a company created under an undone answer stays in
 `master/companies.csv`. Tell the person when this happens, and log it with
 `pipeline.py suggest` so the owner can clean the list.

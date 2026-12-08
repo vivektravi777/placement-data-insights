@@ -1,67 +1,66 @@
-institute_id,alias,branch,program_group
-,computer science and engineering,Computer Science and Engineering,Engineering
-,computer science engineering,Computer Science and Engineering,Engineering
-,computer science,Computer Science,Engineering
-,computer engineering,Computer Science and Engineering,Engineering
-,information technology,Information Technology,Engineering
-,electronics and communication engineering,Electronics and Communication Engineering,Engineering
-,electronics communication engineering,Electronics and Communication Engineering,Engineering
-,electronics and communications engineering,Electronics and Communication Engineering,Engineering
-,electronics communications engineering,Electronics and Communication Engineering,Engineering
-,electrical engineering,Electrical Engineering,Engineering
-,electrical and electronics engineering,Electrical and Electronics Engineering,Engineering
-,electrical electronics engineering,Electrical and Electronics Engineering,Engineering
-,mechanical engineering,Mechanical Engineering,Engineering
-,mechanical,Mechanical Engineering,Engineering
-,civil engineering,Civil Engineering,Engineering
-,civil,Civil Engineering,Engineering
-,chemical engineering,Chemical Engineering,Engineering
-,biotechnology,Biotechnology,Engineering
-,bio technology,Biotechnology,Engineering
-,aerospace engineering,Aerospace Engineering,Engineering
-,electronics and instrumentation engineering,Electronics and Instrumentation Engineering,Engineering
-,electronics instrumentation engineering,Electronics and Instrumentation Engineering,Engineering
-,instrumentation engineering,Instrumentation Engineering,Engineering
-,metallurgical engineering,Metallurgical Engineering,Engineering
-,production engineering,Production Engineering,Engineering
-,industrial engineering,Industrial Engineering,Engineering
-,automobile engineering,Automobile Engineering,Engineering
-,mining engineering,Mining Engineering,Engineering
-,artificial intelligence and data science,Artificial Intelligence and Data Science,Engineering
-,artificial intelligence data science,Artificial Intelligence and Data Science,Engineering
-,artificial intelligence and machine learning,Artificial Intelligence and Machine Learning,Engineering
-,artificial intelligence machine learning,Artificial Intelligence and Machine Learning,Engineering
-,data science,Data Science,Engineering
-INS0001,ee,Electrical Engineering,
-INS0001,ece,Electronics and Communication Engineering,
-INS0001,it,Information Technology,
-INS0001,comp,Computer Science and Engineering,
-INS0001,chem,Chemical Engineering,
-INS0001,instru,Instrumentation and Control Engineering,
-INS0001,prod,Production Engineering,
-INS0001,mech,Mechanical Engineering,
-INS0001,ind,Industrial Engineering,
-INS0001,indus,Industrial Engineering,
-INS0001,production,Production Engineering,
-INS0001,electronics and telecommunication engg,Electronics and Telecommunication Engineering,
-INS0001,computer science engineering artificial intelligence and machine learning,Artificial Intelligence and Machine Learning,
-INS0001,computer science engineering artificial intelligence,Artificial Intelligence,
-INS0001,psychology,Psychology,Arts and Science
-INS0001,animation and multimedia,Animation and Multimedia,Design
-INS0001,statistics data science,Statistics and Data Science,Arts and Science
-INS0001,journalism and mass communication,Journalism and Mass Communication,Arts and Science
-INS0001,hospitality and tourism management,Hospitality and Tourism Management,Management
-INS0001,international business,International Business,Management
-INS0001,travel and tourism,Travel and Tourism,Arts and Science
-INS0001,interior design and decoration,Interior Design and Decoration,Design
-INS0001,electronics and telecommunication engineering,Electronics and Telecommunication Engineering,
-INS0001,instrumentation and control engineering,Instrumentation and Control Engineering,
-INS0001,civil engineeing,Civil Engineering,
-INS0001,artificial intellignece and data science,Artificial Intelligence and Data Science,
-INS0001,computer science and engineering data science,Data Science,
-INS0001,computer engineering software engineering,Computer Science and Engineering,
-INS0001,electronics engineering,Electronics Engineering,
-INS0001,cs and engineering artificial intelligence,Artificial Intelligence,
-INS0001,cse artificial intelligence,Artificial Intelligence,
-INS0001,cse artificial intelligence and machine learning,Artificial Intelligence and Machine Learning,
-INS0001,full time,Unknown,
+institute_id,alias,branch
+,computer science and engineering,Computer Science and Engineering
+,computer science engineering,Computer Science and Engineering
+,computer science,Computer Science
+,information technology,Information Technology
+,electronics and communication engineering,Electronics and Communication Engineering
+,electronics communication engineering,Electronics and Communication Engineering
+,electronics and communications engineering,Electronics and Communication Engineering
+,electronics communications engineering,Electronics and Communication Engineering
+,electrical engineering,Electrical Engineering
+,electrical and electronics engineering,Electrical and Electronics Engineering
+,electrical electronics engineering,Electrical and Electronics Engineering
+,mechanical engineering,Mechanical Engineering
+,mechanical,Mechanical Engineering
+,civil engineering,Civil Engineering
+,civil,Civil Engineering
+,chemical engineering,Chemical Engineering
+,biotechnology,Biotechnology
+,bio technology,Biotechnology
+,aerospace engineering,Aerospace Engineering
+,electronics and instrumentation engineering,Electronics and Instrumentation Engineering
+,electronics instrumentation engineering,Electronics and Instrumentation Engineering
+,instrumentation engineering,Instrumentation Engineering
+,metallurgical engineering,Metallurgical Engineering
+,production engineering,Production Engineering
+,industrial engineering,Industrial Engineering
+,automobile engineering,Automobile Engineering
+,mining engineering,Mining Engineering
+,artificial intelligence and data science,Artificial Intelligence and Data Science
+,artificial intelligence data science,Artificial Intelligence and Data Science
+,artificial intelligence and machine learning,Artificial Intelligence and Machine Learning
+,artificial intelligence machine learning,Artificial Intelligence and Machine Learning
+,data science,Data Science
+INS0001,ee,Electrical Engineering
+INS0001,ece,Electronics and Communication Engineering
+INS0001,it,Information Technology
+INS0001,comp,Computer Science and Engineering
+INS0001,chem,Chemical Engineering
+INS0001,instru,Instrumentation and Control Engineering
+INS0001,prod,Production Engineering
+INS0001,mech,Mechanical Engineering
+INS0001,ind,Industrial Engineering
+INS0001,indus,Industrial Engineering
+INS0001,production,Production Engineering
+INS0001,electronics and telecommunication engg,Electronics and Telecommunication Engineering
+INS0001,computer science engineering artificial intelligence and machine learning,Artificial Intelligence and Machine Learning
+INS0001,computer science engineering artificial intelligence,Artificial Intelligence
+INS0001,psychology,Psychology
+INS0001,animation and multimedia,Animation and Multimedia
+INS0001,statistics data science,Statistics and Data Science
+INS0001,journalism and mass communication,Journalism and Mass Communication
+INS0001,hospitality and tourism management,Hospitality and Tourism Management
+INS0001,international business,International Business
+INS0001,travel and tourism,Travel and Tourism
+INS0001,interior design and decoration,Interior Design and Decoration
+INS0001,electronics and telecommunication engineering,Electronics and Telecommunication Engineering
+INS0001,instrumentation and control engineering,Instrumentation and Control Engineering
+INS0001,civil engineeing,Civil Engineering
+INS0001,artificial intellignece and data science,Artificial Intelligence and Data Science
+INS0001,computer science and engineering data science,Data Science
+INS0001,computer engineering software engineering,Computer Science and Engineering
+INS0001,electronics engineering,Electronics Engineering
+INS0001,cs and engineering artificial intelligence,Artificial Intelligence
+INS0001,cse artificial intelligence,Artificial Intelligence
+INS0001,cse artificial intelligence and machine learning,Artificial Intelligence and Machine Learning
+INS0001,full time,Unknown

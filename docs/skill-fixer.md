@@ -282,7 +282,8 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   1. At build time, test whether any row still needs it: a row with a branch and no degree at all, and the `branch_only:` answer (`scripts/decide.py` line 277), which saves a group here.
   2. If no case needs it: drop the column from `branches.csv`, the header list in `scripts/master.py` (line 26), and the answer formats that take `|group`. If a case needs it: keep the column and close this as DROPPED.
 - **Not checked:** found by reading the code. No test was run with the column removed.
-- **Status:** FIX AGREED (test first)
+- **Built (P82):** test result: the branch group was read only for an alumni row whose program is a bare branch, after a person gave its degree (it then overrode the degree's group) or answered unknown. INS0001's 15 saved degree answers are all B.Tech, the same group. His ruling "Drop it": column, `|group` answer form and the read removed.
+- **Status:** FIXED (P82, D95)
 
 ### F11 - A general starter row merges two branches for every institute
 
@@ -294,7 +295,8 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   1. Remove the general row `computer engineering`. An institute that uses that spelling is asked once in its sitting, and the answer is saved under its own `institute_id`.
   2. Institute INS0001: check whether its files use that spelling. If they do, save its answer as an INS0001 row before the general row goes, so its upload does not change.
 - **Not agreed:** a review of the other 32 general rows. He chose only this row.
-- **Status:** FIX AGREED
+- **Built (P82):** INS0001 writes `Computer Engineering` in both files and, in alumni, also `Computer Science and Engineering`. His ruling "Ask at its rerun": no INS0001 row saved; the question comes up at its rerun.
+- **Status:** FIXED (P82, D95)
 
 ### F12 - `sectors.csv` and `role_families.csv` are pick-lists the tool does not enforce
 
@@ -317,7 +319,8 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   2. Both lists stay. The skill instructions tell the AI to answer from `role_families.csv` the same way they do for `sectors.csv`.
   3. Update `references/answers.md`, SKILL.md, a D-entry, `CHANGELOG.md`; tests for a new value and for a near-miss.
 - **Open at build time:** how the confirm is given (Claude's proposal: the same answer again with a `new:` prefix). Whether the AI, which may sign sector and role, may add a new value at all or only a person may.
-- **Status:** FIX AGREED
+- **Built (P82):** his rulings "new: prefix" and "No, person only".
+- **Status:** FIXED (P82, D95)
 
 ### F13 - `settings.csv` repeats the defaults in the code
 
@@ -330,7 +333,8 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   2. Cost he accepted: changing a number later (for example the recruiter window from 2 to 3 years) is a code change through skill-creator, not an edit to a list.
   3. Update SKILL.md (line 69 lists `settings.csv`), `docs/design.md`, the folder count "21 lists" in `CLAUDE.md` and `AGENTS.md`, a D-entry, `CHANGELOG.md`; the tests that name `settings.csv`.
 - **Not checked:** found by reading the code. The tests were not run with the file removed.
-- **Status:** FIX AGREED (remove)
+- **Built (P82):** constants in `scripts/master.py`; `settings.csv` was also the test for "is this a master folder" in three places, now `companies.csv`.
+- **Status:** FIXED (P82, D95)
 
 ### F14 - The tests copy the live master and fail on it
 

@@ -7,7 +7,7 @@ import difflib
 import re
 
 from layout import RANGE, pay_unit_from_text, two_year, one_year, is_number
-from master import norm, tidy, AUTO_ADDED_NOTE
+from master import norm, tidy, AUTO_ADDED_NOTE, CLOSE_MATCH_RATIO
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # a pay cell is read only when it is: [rupee word or CTC] number [to number] [unit words]. Anything else is held.
@@ -29,7 +29,7 @@ SPLIT_TITLE = re.compile(r"\s*(?:,|/|\||&|\+|;|\band\b| - | – )\s*")
 def parse_pay(value, unit, range_rule, rupees_from=100000, lpa_max=200, lpa_min=0):
     """Return (lpa, note, problem). lpa is None when the pay cannot be read.
 
-    Every pay ends in one form, LPA. Fixed rule (master/settings.csv): a number of `rupees_from`
+    Every pay ends in one form, LPA. Fixed rule (master.PAY_RUPEES_FROM): a number of `rupees_from`
     or more can only be rupees per year, whatever the heading says, so it is divided by 100000.
     Below that, size is never used: the unit must be stated or confirmed by a person.
     A result above `lpa_max` or below `lpa_min` is held for a person."""
@@ -244,7 +244,7 @@ class CompanyResolver:
 
     def __init__(self, master):
         self.m = master
-        self.ratio = master.setting("close_match_ratio", 0.88)
+        self.ratio = CLOSE_MATCH_RATIO
         self.cores, self.words = {}, {}
         for r in master.t["companies"]:
             self._add_core(r["company"], r["company_id"])
@@ -406,8 +406,6 @@ def read_program(m, institute_id, program_raw, branch_raw):
             out["ask"] = ("branch", branch_text)
             return out
         out["branch"] = row["branch"] or UNKNOWN       # a branch saved blank (left_blank) reads as Unknown
-        if not out["group"]:
-            out["group"] = row["program_group"]
     if out["degree"] == UNKNOWN and not out["branch"]:
         out["branch"] = UNKNOWN                         # the whole text was unknown: so is the branch in it
     fill_gap(m, institute_id, out)
@@ -440,7 +438,7 @@ def fill_gap(m, institute_id, out):
     else:
         d = degree_named(m, ans)
         out.update(degree=d["degree"] if d else ans, level=(d["degree_level"] if d else "") or UNKNOWN,
-                   group=out["group"] or (d["program_group"] if d else ""))
+                   group=d["program_group"] if d else "")
     out["filled"] = (field, known, ans)
 
 

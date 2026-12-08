@@ -1188,3 +1188,11 @@ Popups after P79: run handoff -> "Move, then delete (Recommended)"; commit -> "C
 **P81** (2026-12-08)
 
 Popups after F14: "Commit, then batch 2 (Recommended)" (commit 905a1eb). F05, how a second pay gets in -> "Person gives, tool suggests (Recommended)"; F07, the label -> "Build the split (Recommended)"; F06, reading the INS0001 upload's counts -> "Yes, read counts only (Recommended)". Claude read the counts only (no run): of 2,154 alumni rows, 2,067 `Company`, 51 `Education`, 36 `Unknown`, all 36 with no company, so "many Unknown" did not hold. Built through skill-creator as raw-data-cleanup 4.0.0 (snapshot and demo compare in `skills/raw-data-cleanup-workspace/step-17/`): 195 tests OK (3 new); on the demo samples every value in the shared columns is unchanged, the only differences being `pay_lpa_2` added, `employer_type` removed, three new `run_summary` lines and new help text on the two-company held row. D94 logged; F05, F06, F07 FIXED.
+
+**P82** (2026-12-08)
+
+```
+continue the handoff skill-fixes-f02-f15
+```
+
+Claude read the handoff back; popup -> "Start batch 3 (Recommended)". Claude read the code and the masked issue list (`private/`: INS0001 writes `Computer Engineering` and, in alumni, also `Computer Science and Engineering`). Popups: F10 -> "Drop it (Recommended)"; F11 -> "Ask at its rerun (Recommended)"; F12 confirm -> "new: prefix (Recommended)"; F12 AI -> "No, person only (Recommended)". Built as raw-data-cleanup 4.1.0 (D95).

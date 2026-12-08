@@ -18,6 +18,7 @@ used, saved unverified (decided_by = the AI), and listed to confirm until a pers
 """
 import argparse
 import csv
+import difflib
 import io
 import json
 import os
@@ -27,7 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from layout import STANDARD, PAY_UNITS, one_year           # noqa: E402
-from master import Master, norm, tidy, today, is_ai, AUTO_ADDED_NOTE, PROGRAM_GROUPS, DEGREE_LEVELS, SENIORITY_LEVELS  # noqa: E402
+from master import Master, norm, tidy, today, is_ai, is_master, AUTO_ADDED_NOTE, PROGRAM_GROUPS, DEGREE_LEVELS, SENIORITY_LEVELS  # noqa: E402
 from clean import UNKNOWN, gap_key, degree_named                                  # noqa: E402
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +36,36 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class DecisionError(Exception):
     pass
+
+
+def _branch_name(value):
+    """A branch answer is the branch name alone. Its program group comes from the row's degree (fix F10)."""
+    if "|" in value:
+        raise DecisionError("Give the branch name only, without '|group': the program group comes from the degree")
+    return tidy(value)
+
+
+def _list_value(m, table, col, value, what, ai):
+    """A sector or role family answer, checked against its list (fix F12). A value in the list is used as the list
+    spells it. A value not in the list is refused with the closest ones, unless a person writes it as new:Name;
+    only then is it added. An AI may not add a value: a new one shapes the insights of every institute."""
+    known = {norm(r[col]): r[col] for r in m.t[table]}
+    new = value.strip().lower().startswith("new:")
+    name = tidy(value.split(":", 1)[1]) if new else tidy(value)
+    if not name:
+        raise DecisionError("Give the %s" % what)
+    if norm(name) in known:
+        return known[norm(name)]
+    if not new:
+        close = difflib.get_close_matches(name.lower(), [k for k in known], n=3, cutoff=0.6)
+        raise DecisionError("'%s' is not in master/%s.csv. Closest: %s. To add it as a new %s, a person answers new:%s"
+                            % (name, table, ", ".join(known[c] for c in close) or "none", what, name))
+    if ai:
+        raise DecisionError("Only a person may add a new %s. Answer with one from master/%s.csv or Unknown"
+                            % (what, table))
+    m.t[table].append({col: name})
+    m.save(table)
+    return name
 
 
 def _pick(value, allowed, what):
@@ -249,11 +280,7 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
         elif value == UNKNOWN:
             c.update(sector=UNKNOWN, sector_decided="yes", employer_type="Company")
         else:
-            known = {norm(r["sector"]): r["sector"] for r in m.t["sectors"]}
-            if value and norm(value) not in known:
-                m.t["sectors"].append({"sector": tidy(value)})
-                m.save("sectors")
-            value = known.get(norm(value), tidy(value))
+            value = _list_value(m, "sectors", "sector", value, "sector", ai)
             # a person calling the employer "Education" is what makes it a college, never a keyword
             c.update(sector=value, sector_decided="yes", employer_type="Education" if norm(value) == "education" else "Company")
         # a person's answer makes the company verified: never asked again (ruling P46)
@@ -271,12 +298,11 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
                  {"alias": st["alias"], "degree": UNKNOWN, "degree_level": UNKNOWN, "program_group": "Other"})
     elif kind == "degree":
         if value.lower().startswith("branch_only:"):
-            name, _, group = value.split(":", 1)[1].partition("|")
-            if not name.strip():
+            name = _branch_name(value.split(":", 1)[1])
+            if not name:
                 raise DecisionError("Give the branch name after branch_only:")
             m.upsert("branches", {"institute_id": inst, "alias": st["alias"]},
-                     {"institute_id": inst, "alias": st["alias"], "branch": tidy(name),
-                      "program_group": _pick(group, PROGRAM_GROUPS, "Program group") if group.strip() else ""})
+                     {"institute_id": inst, "alias": st["alias"], "branch": name})
         else:
             parts = [p.strip() for p in value.split("|")]
             if len(parts) < 3:
@@ -288,10 +314,8 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
                      {"alias": alias, "degree": parts[0], "degree_level": _pick(parts[1], DEGREE_LEVELS, "Level"),
                       "program_group": _pick(parts[2], PROGRAM_GROUPS, "Program group")})
     elif kind == "branch":
-        name, _, group = value.partition("|")
         m.upsert("branches", {"institute_id": inst, "alias": st["alias"]},
-                 {"institute_id": inst, "alias": st["alias"], "branch": tidy(name),
-                  "program_group": _pick(group, PROGRAM_GROUPS, "Program group") if group.strip() else ""})
+                 {"institute_id": inst, "alias": st["alias"], "branch": _branch_name(value)})
     elif kind == "role" and value == UNKNOWN:
         m.upsert("roles", {"alias": st["alias"]}, {"alias": st["alias"], "role": st["title"], "role_family": UNKNOWN,
                                                    "decided_by": by, "verified": verified})
@@ -302,12 +326,7 @@ def apply_item(m, inst, item, decision, value, by, reason=""):
         if norm(family) == "unknown":
             family = UNKNOWN            # "Title|Unknown" (an approved earlier answer): never a new role family
         elif family.strip():
-            fams = [r["role_family"] for r in m.t["role_families"]]
-            if norm(family) not in [norm(f) for f in fams]:
-                m.t["role_families"].append({"role_family": tidy(family)})
-                m.save("role_families")
-                fams.append(tidy(family))
-            family = _pick(family, fams, "Role family")
+            family = _list_value(m, "role_families", "role_family", family, "role family", ai)
         m.upsert("roles", {"alias": st["alias"]}, {"alias": st["alias"], "role": role, "role_family": family.strip(),
                                                    "decided_by": by, "verified": verified})
         value = "%s|%s" % (role, family.strip())
@@ -552,7 +571,7 @@ def main(argv=None):
                 print("UNDONE %s - run pass 1 again; it will be asked again" % i)
             return 0
         if a.cmd == "institute":
-            if not os.path.isfile(os.path.join(a.master, "settings.csv")):
+            if not is_master(a.master):
                 print("NOT SAVED: not a master folder: %s" % a.master)
                 return 2
             if not norm(a.name or ""):

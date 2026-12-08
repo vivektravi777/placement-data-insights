@@ -34,6 +34,7 @@ Build thread (P79 to P81, popup choices):
 - Round 6 of INS0001: "F07 closes it". The run is complete; its handoff was deleted and its leftovers are below.
 - F14: "Point at tests/master" (the not-prefilled test); "Keep, add header check"; "CHANGELOG line only" (no version bump).
 - F05: "Person gives, tool suggests". F07: "Build the split". F06: "Yes, read counts only".
+- Batch 3 (P82): F10 "Drop it"; F11 "Ask at its rerun" (no INS0001 row saved); F12 "new: prefix", "No, person only".
 - Each batch: "Commit, then ..." (he chose the commit each time). After batch 2: "Commit, then hand off".
 
 ## 3. Done
@@ -46,6 +47,8 @@ Build thread (P79 to P81, popup choices):
 - [x] Batch 1, F14 (commit 905a1eb): `tests/master/`; plain `python -m unittest discover -s tests` = 192 OK.
 - [x] Batch 2, F05 F06 F07 = raw-data-cleanup 4.0.0 (D94). 195 tests OK. Demo compare in
       `skills/raw-data-cleanup-workspace/step-17/`: shared columns unchanged; only the intended differences.
+- [x] Batch 3, F10 F11 F12 F13 = raw-data-cleanup 4.1.0 (D95). 200 tests OK. Demo compare in `step-18/`: upload
+      identical; ops log differs only in two answer-format texts and the pay README line. Not committed yet.
 
 ## 4. Next (in order)
 
@@ -55,13 +58,14 @@ Build thread (P79 to P81, popup choices):
    gives 192 OK with no harness. Touches `tests/` only, not the skill.
 2. [x] (P81, D94, 4.0.0: 195 OK, not committed yet) Batch 2, upload columns: F05 (`pay_lpa_2`, higher pay in median and bands), F06 (drop `employer_type` from the
    upload), F07 (first read the existing `run_summary` line "AI answers to confirm"; build only if it is not enough).
-3. Batch 3, master lists: F10 (test, then drop `program_group` from `branches.csv` if unused), F11 (remove the general
+3. [x] (P82, D95, 4.1.0: 200 OK, not committed yet) Batch 3, master lists: F10 (test, then drop `program_group` from `branches.csv` if unused), F11 (remove the general
    row `computer engineering`; save INS0001's own answer first if its files use it), F12 (confirm before adding a new
    sector or role family), F13 (remove `settings.csv`, numbers become constants in code).
 4. Batch 4: F02 (source file and sheet on every question), F03 (closed degree and branch lists).
 5. Batch 5, F15: delete `skills/raw-data-cleanup-workspace/` `skill-snapshot/` and `step-01` to `step-15`, then
    `step-16` once batch 1 is proven. Not recoverable: ask him before deleting.
-6. After all batches: a fresh thread verifies (R5 step 5). Then rerun INS0001 pass 2 so the upload has the new columns.
+6. After all batches: a fresh thread verifies (R5 step 5). Then rerun INS0001 (pass 1, since F11 adds a
+   `computer engineering` branch question for it) so the upload has the new columns.
 
 ### Later: carried from `.handoffs/first-shared-run-ins0001.md` (run DONE, file deleted P79; in git history)
 

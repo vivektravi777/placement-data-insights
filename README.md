@@ -1,196 +1,116 @@
 # Placement data clean-up
 
-Turns an institute's raw placement and alumni files into clean, upload-ready data, plus a
-log the ops team can check line by line.
+Institutes send placement and alumni files in their own messy formats. This tool turns them
+into one clean file that is ready to upload to the platform, plus a check file that shows
+exactly what was changed and why.
 
-## What it is for
+You don't need to know coding. An AI app runs the tool for you and asks you only what it
+can't decide on its own.
 
-Institutes send placement and alumni files in their own layouts: title rows, merged
-headings, one sheet per year, pay in rupees or LPA, the same company spelled five ways.
-This tool reads any of them and produces one standard workbook for the platform, so the
-data can show top recruiters, roles, sectors, salary bands, and companies where alumni
-work but the campus does not recruit.
+## What you need
 
-It is built for an ops team running many institutes with little supervision:
+- A computer (Windows, Mac or Linux).
+- **Python**, version 3.10 or newer. It is free.
+- **One AI app** that works on your computer: Claude Code, Codex or Gemini CLI (see
+  [Which AI apps work](#which-ai-apps-work)).
+- The institute's files: one or more placement files and alumni files (Excel or CSV).
 
-- What is certain is done by code, the same way every time.
-- What is unclear becomes a question for a person. Nothing is guessed.
-- Every answer is saved, so the same question is never asked twice, for anyone.
+## Set up (once)
 
-## The skill is the tool
+1. **Install Python.** Download it from python.org. On Windows, tick **"Add Python to PATH"**
+   during the install.
+2. **Install your AI app** and sign in. For example, Claude Code from claude.com/claude-code.
+3. **Get this project.** On the project's GitHub page, click **Code**, then **Download ZIP**,
+   and unzip it. If your team shares answers (see [The master lists](#the-master-lists-the-tools-memory)),
+   ask your tech person to set it up with git instead, once.
+4. **Open the project in your AI app.** Open a terminal in the project folder and type
+   `claude` (or `codex`, or `gemini`).
+5. **Check it works.** Type `/raw-data-cleanup` (in Codex: `$raw-data-cleanup`). If it
+   asks for your name, you are ready.
 
-Everything that cleans data lives in one folder, `skills/raw-data-cleanup/`. Someone who
-installs only that folder can run it.
+## Use it (for each institute)
 
-```
-skills/raw-data-cleanup/
-  SKILL.md           what the AI follows, step by step, and what it must never do
-  CHANGELOG.md       version and every approved change
-  requirements.txt   xlrd (only for old .xls files)
-  references/        answer formats for the review sitting
-  scripts/           the code (pipeline.py, decide.py, layout.py, clean.py, ...)
-  master/            20 CSV lists: fixed rules + everything past sittings have taught it
-```
+1. **Put the institute's files in a folder outside this project**, for example
+   `Documents/Institutes/ABC College/`. Never put them inside the project.
+2. **Start the tool:** open the project in your AI app and type `/raw-data-cleanup`
+   (Codex: `$raw-data-cleanup`).
+3. **Tell it four things:** your name, the institute's name, where each file is (copy the
+   full file path), and which files are placement files and which are alumni files.
+4. **It reads the files.** It fixes what is certain on its own: extra spaces, pay written as
+   text, the year from the sheet name, company names it already knows.
+5. **Answer its questions, one at a time.** For each one it shows the value, where it was
+   found and its suggestion. You can:
+   - accept the suggestion,
+   - give the right value,
+   - say **unknown** if no one knows,
+   - or **remove** those rows, where it offers that.
+6. **Get the upload file.** When nothing is left to answer, it asks whether to make the
+   upload file. Say yes.
+7. **Check before you upload.** Open the check file (ops log), sheet `row_balance`. Every
+   line must say **OK**. Then upload the upload file to the platform.
+8. **Save your answers for the team.** If your project is set up with git, it shows at the
+   end what it learned and asks to share it with the team. Say yes, so no one is asked the
+   same question again. Without git, your answers are still saved on your own computer.
 
-What it does:
+You can stop in the middle and come back later. Start the tool again and give it the same
+files: it remembers your answers.
 
-```
-1 Read file -> 2 Find tables and headers -> 3 Map columns -> 4 Check required fields -> 5 Clean -> 6 Outputs
-```
+## What you get
 
-- Stages 1 to 4 turn any layout (xlsx, xls, csv; one file or many) into the same standard
-  fields. Cleaning never sees a raw heading.
-- **Pass 1** reads the files, applies what `master/` already knows, and writes the **ops log
-  workbook**. Anything unclear becomes a question; nothing is guessed.
-- **Review sitting**: the skill shows each question to the ops person and records the
-  answer in `master/`. An answer is never asked twice.
-- **Pass 2** writes the **upload workbook**, only when nothing is pending.
+Both files appear in a new folder next to your input files:
+`output/<Institute Name>/`.
 
-Full design: `docs/design.md`. Every sheet and column: `docs/output_structure.md`.
-
-## Use the skill
-
-Needs Python 3.10 or later. One package, only for old `.xls` files:
-
-```
-pip install -r skills/raw-data-cleanup/requirements.txt
-```
-
-1. Open this repo in Claude Code (or Codex: `AGENTS.md` and `.agents/` hold the same setup).
-2. Type `/raw-data-cleanup`.
-3. Give it: your name, the institute's name, which files are placement files and which
-   are alumni files (full paths; keep real files in a folder outside this repo, for
-   example `<your folder>/<placements>.xlsx`), and whether the run is **private** (names
-   must not be saved into the repo's lists) or **shared**.
-4. It runs pass 1, walks you through the review sitting one question at a time, and offers
-   pass 2 when nothing is pending.
-
-**Where outputs appear:** in an `output` folder next to your input files, one folder per
-institute. Never inside the skill.
-
-```
-<your folder>/<placements>.xlsx                                      your input
-<your folder>/output/<Institute Name>/upload_<run_id>.xlsx           for the platform
-<your folder>/output/<Institute Name>/ops_log_<run_id>.xlsx          for ops
-<your folder>/output/<Institute Name>/work/<run_id>/                 working files of the run
-```
-
-Keep real files in a folder outside this repo: then neither they nor their outputs can be
-committed. Inside the repo, any folder named `output` is ignored by git.
-
-| Workbook | Sheets |
-|---|---|
-| `upload_<run_id>.xlsx` | `placements_clean`, `alumni_clean`, `company_summary`, `batch_summary` |
-| `ops_log_<run_id>.xlsx` | `README`, `run_summary`, `row_balance`, `before_after`, `column_mapping`, `held_rows`, `review_queue`, `company_combining`, `identical_rows`, `change_log`, `audit`, `suggestions` |
-
-How to check a run:
-
-| Question | Where to look |
-|---|---|
-| Was any row lost? | `row_balance`: one line per file and sheet (rows in, out, waiting, held, out of scope, kept out, left out, merged). Every line must say `OK`. A refused file says `NOT READ` with the reason |
-| What did the tool change? | `before_after`: a few raw rows next to their clean rows. `change_log`: every changed value |
-| Which company spellings were joined? | `company_combining`: every raw spelling, the company it became, and who decided |
-| What is still open? | `review_queue` and `held_rows` |
-| Is the tool itself wrong somewhere? | `suggestions` |
-
-Rules worth knowing:
-
-- Every pay ends in LPA. A number of 100000 or more is rupees per year; a smaller number
-  with no unit is asked, never assumed. Text like `1 year` or `6 -` is held, never read.
-- One placement row = one placed student. Rows that are identical inside one sheet are
-  shown to the ops person as one summary question (every group listed in `identical_rows`):
-  keep all (suggested) or keep one per group.
-- **One year in two files or sheets:** the tool stops and asks: keep both, keep one, or
-  merge (a record in both counts once).
-- A company cell with `Others`, `NA`, `Freelancer` or `Self employed` names no employer.
-- A pay typed in the sitting must fit the LPA range too (0.5 to 200); outside it the tool
-  asks again.
-
-### The same steps by hand
-
-```
-python skills/raw-data-cleanup/scripts/decide.py institute --name "Institute name" --create
-python skills/raw-data-cleanup/scripts/pipeline.py pass1 --institute INS0001 --placements "<your folder>/<placements>.xlsx" --alumni "<your folder>/<alumni>.csv"
-python skills/raw-data-cleanup/scripts/pipeline.py show  --run "<run folder>"
-python skills/raw-data-cleanup/scripts/decide.py item   --run "<run folder>" --id Q-XXXXXX --decision approved --by "Your name"
-python skills/raw-data-cleanup/scripts/pipeline.py pass1 --run "<run folder>"
-python skills/raw-data-cleanup/scripts/pipeline.py pass2 --run "<run folder>"
-```
-
-Add `--master "<folder>"` to the first two commands for a private run. A wrong answer is
-taken back with `decide.py undo --run "<run folder>" --id Q-XXXXXX --by "Your name"`, then
-pass 1 again. Never edit the master lists by hand.
-
-## Change control: the skill never changes itself
-
-| Guard | What it does | Limit |
+| File | What is inside | Why it matters |
 |---|---|---|
-| Rule in `SKILL.md` | During a run the AI never edits `SKILL.md`, `scripts/`, or the fixed rule files (`placeholders`, `seniority_rules`, `salary_bands`, `sectors`, `role_families`, `offer_tags`, `founder_titles`) | An instruction, not a lock |
-| `suggestions` sheet | A script bug, wrong rule or missing case is written down (what went wrong, example row, exact change, risk). At the end the skill asks "Apply this change?" one item at a time | Nothing is applied without the owner's yes |
-| `.claude/settings.json` | Claude Code asks before any Edit or Write to those files | Covers the edit tools only, not a shell command; and only in this repo, not in a bare copy of the skill folder |
-| `CHANGELOG.md` | Version number; every approved change adds a line (date, what, why, which run found it). Tests are rerun and the result reported before a push | - |
-| Test | `test_a_run_never_changes_the_skill_folder` hashes the skill folder before and after a full run | Made-up data only |
+| `upload_….xlsx` | Clean placements, clean alumni, one row per company, one row per year | This is what you upload to the platform |
+| `ops_log_….xlsx` | Rows in and out, every change before and after, rows held back, every question and answer | Proof that nothing was lost and every change can be checked or undone |
+| `work/` folder | The tool's working files for this run | Lets you stop and continue later. You don't need to open it |
 
-Review-sitting decisions still go to the learned lists (`companies`, `roles`, `layouts`, ...)
-through `decide.py`, because a person makes them.
+## Where your data lives, and why
 
-## Shared lists (`skills/raw-data-cleanup/master/`)
+| What | Where | Why there |
+|---|---|---|
+| The institute's raw files | Your own folder, outside the project | The tool only reads them and never changes them. Kept outside, they can't be shared by mistake |
+| The upload file and ops log | `output/<Institute Name>/`, next to the raw files | Each institute's results stay together, away from the tool |
+| The master lists | `skills/raw-data-cleanup/master/`, inside the project | The tool's memory, shared by the whole team |
 
-The team's memory, in git. A company, heading or branch code learned in one sitting is not
-asked again, for anyone who pulls the repo.
+## The master lists: the tool's memory
 
-| When | What happens |
+Every answer you give is saved in the master lists. The next time the same value comes up,
+for any institute and anyone on the team, the tool already knows it.
+
+Example: you tell it once that "INFOSYS LTD" and "Infosys Limited" are the same company.
+From then on, it joins them by itself, everywhere.
+
+- They hold companies and their spellings, sectors, branches, degrees, job roles, column
+  headings and more: 20 lists.
+- So each new institute needs fewer questions than the last.
+- **Never edit them by hand.** They change only through your answers, so every entry has a
+  name and a date.
+
+## Which AI apps work
+
+Any AI app that can open a folder and run programs on your computer.
+
+| AI app | Works? | Start it with |
+|---|---|---|
+| Claude Code | Yes, tested | `/raw-data-cleanup` |
+| Codex | Should work, not yet tested | `$raw-data-cleanup` |
+| Gemini CLI | Should work, not yet tested | Type "run the raw-data-cleanup skill" |
+| Grok Build | Likely, not yet tested | its command for skills |
+| ChatGPT, Gemini or Grok websites | No | They can't open files or run programs on your computer |
+
+## If something goes wrong
+
+| What you see | What to do |
 |---|---|
-| Before a run | The skill runs `git pull` |
-| During the sitting | Every answer is written by `decide.py` |
-| After the sitting | The skill shows what changed and, on the person's yes, commits and pushes the lists only |
-| Two people learned at the same time | `.gitattributes` keeps both people's rows; an exact repeat is read once |
-| A private run | Uses its own copy of the lists in the output folder; nothing reaches the repo |
+| "Python not found" | Install Python (set-up step 1). On Windows, tick "Add Python to PATH" |
+| It won't make the upload file | Something is still waiting for your answer. Ask it "what is still pending?" |
+| You gave a wrong answer | Tell it "undo my answer to …". It takes it back and asks again |
+| A file was refused | The ops log says why (`run_summary`). Ask the institute for a readable file |
+| A `row_balance` line does not say OK | Don't upload. Tell your tech person |
+| The tool itself seems wrong | It notes the problem in the ops log, sheet `suggestions`. The tool's owner decides on a fix. Never change the tool yourself |
 
-The lists already hold the company names confirmed in earlier shared runs. Raw files and
-output workbooks are never in this repo.
+---
 
-## Tests
-
-Made-up files only (`samples/`). The tests copy a starter master from `tests/master/` to a
-temporary folder, so the real lists are never touched.
-
-```
-python -m unittest discover -s tests -v
-```
-
-- `python tests/make_samples.py` rebuilds the sample files in `samples/` (it overwrites
-  them; `s14_old_excel.xls` is a fixed file and is not rebuilt).
-- One test keeps the two workbooks of a made-up demo run in `samples/demo_output/`
-  (ignored by git), so there is always a fresh example to open.
-
-## Optional: a quick data audit
-
-```
-python case-study/audit.py --placement <your folder>/<placement>.xlsx --alumni <your folder>/<alumni>.csv
-```
-
-Lists the problems in a pair of raw files before any clean-up. Writes
-`private/issues_full.md` (real examples, private) and `case-study/issue_list.md` (masked,
-safe to share). It only reads the input files. Settings: `case-study/audit_config.json`.
-The skill never uses it.
-
-## Conventions the tool follows
-
-- Alumni `Batch` = graduation year.
-- A placement sheet named "2022-23" = graduating year 2023 (the later year).
-- No shared student ID between placement and alumni files: comparison only at company /
-  branch / year level, never person to person.
-
-## Folders
-
-| Folder | Holds |
-|---|---|
-| `skills/raw-data-cleanup/` | The skill: instructions, scripts, master lists, changelog |
-| `.claude/`, `.agents/` | A pointer so `/raw-data-cleanup` works here, and the edit-permission rules |
-| `tests/` | Tests, the starter master and the sample builder |
-| `samples/` | Made-up input files |
-| `docs/` | Design, output structure, decisions |
-| `case-study/` | The optional data audit: script, settings, and a masked example issue list |
-| `dashboard/` | Dashboard (not started) |
-| `private/` | Full audit output with real values (not committed) |
+For the people who maintain the tool: [docs/technical.md](docs/technical.md).

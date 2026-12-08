@@ -41,10 +41,10 @@ HEADERS = {
     "held_decisions": ["institute_id", "held_id", "decision", "value", "decided_by", "decided_on"],
 }
 
-AI_CORE = re.compile(r"^(ai|bot|llm|assistant|agent|copilot|codex|openai|anthropic|opus|sonnet|haiku|"
-                     r"(gpt|chatgpt|claude|gemini)\w*)$")
+AI_CORE = re.compile(r"^(ai|bot|llm|assistant|agent|copilot|codex|openai|anthropic|opus|sonnet|haiku|fable|xai|"
+                     r"(gpt|chatgpt|claude|gemini|grok)\w*)$")
 AI_FILLER = {"a", "an", "the", "github", "microsoft", "google", "model", "skill", "code", "tool", "system", "auto",
-             "automatic", "by", "from"}
+             "automatic", "by", "from", "cli"}
 
 
 def is_ai(by):

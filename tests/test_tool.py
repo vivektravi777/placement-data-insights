@@ -1016,7 +1016,8 @@ class Defects(Base):
 
     def test_who_counts_as_an_ai(self):
         for by in ("ai", "Claude", "ClaudeAI", "chatgpt", "Copilot", "the AI assistant", "AI agent 2", "gpt4", "GPT-4o",
-                   "ClaudeCode", "GitHub Copilot", "Claude Opus", "Sonnet", "OpenAI", "Codex"):
+                   "ClaudeCode", "GitHub Copilot", "Claude Opus", "Sonnet", "OpenAI", "Codex",
+                   "Grok", "Grok 4", "xAI", "xAI Grok", "Claude Fable", "Fable", "Gemini CLI"):
             self.assertTrue(decide.is_ai(by), by)
         for by in ("Asha", "Claude Monet", "Ai Tanaka", "Aiden Abbot"):
             self.assertFalse(decide.is_ai(by), by)

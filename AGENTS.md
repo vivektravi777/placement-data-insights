@@ -82,6 +82,7 @@ companies where alumni work.
 | `.handoffs/` | One handoff file per task between threads |
 | `.claude/` | Pointer that makes `/raw-data-cleanup` available here; `settings.json` asks before edits to the skill |
 | `.agents/` | The same pointer for Codex; `AGENTS.md` is the Codex copy of `CLAUDE.md` and must say the same |
+| `GEMINI.md` | Gemini CLI's rules file: points to `AGENTS.md` (Gemini also finds the skill through `.agents/`). Grok Build reads `.claude/` |
 | `tests/` | Tests (run against the skill's scripts) and the sample builder |
 | `samples/` | Made-up input files; `samples/demo_output/` is ignored |
 | `docs/` | Design, output structure, prompt log, decisions |

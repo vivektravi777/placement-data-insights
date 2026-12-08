@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 4.3.0 (history in `CHANGELOG.md`).
+Version 4.3.1 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -250,8 +250,9 @@ python "<skill>/scripts/decide.py" held --run "<run folder>" --id <H-id> --decis
 
 Several items with the same answer: `--id Q-1,Q-2,Q-3` (with `approved`, each item takes its
 own suggestion: one command approves a group). `--by` is the person's name. Only when the
-person asks you to answer `sector`, `role` or `seniority` items yourself, sign `--by "Claude"`
-and add `--reason "<why>"`; the tool refuses an AI signature on anything else, and on the
+person asks you to answer `sector`, `role` or `seniority` items yourself, sign with your own
+AI name (`--by "Claude"`, `--by "Codex"`, `--by "Gemini"`, `--by "Grok"`) and add
+`--reason "<why>"`; the tool refuses an AI signature on anything else, and on the
 confirm list.
 
 | `--decision` | Means | Needs `--value` |

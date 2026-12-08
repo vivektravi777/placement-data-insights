@@ -1,0 +1,68 @@
+table,field,alias,institute_id,added_by,added_on
+placements,year,year,,seed,2026-12-06
+placements,year,academic year,,seed,2026-12-06
+placements,year,batch,,seed,2026-12-06
+placements,year,passing year,,seed,2026-12-06
+placements,year,year of passing,,seed,2026-12-06
+placements,year,graduation year,,seed,2026-12-06
+placements,year,passout year,,seed,2026-12-06
+placements,year,session,,seed,2026-12-06
+placements,program,program,,seed,2026-12-06
+placements,program,programme,,seed,2026-12-06
+placements,program,course,,seed,2026-12-06
+placements,program,degree,,seed,2026-12-06
+placements,branch,branch,,seed,2026-12-06
+placements,branch,department,,seed,2026-12-06
+placements,branch,stream,,seed,2026-12-06
+placements,branch,specialisation,,seed,2026-12-06
+placements,branch,specialization,,seed,2026-12-06
+placements,branch,discipline,,seed,2026-12-06
+placements,company,company,,seed,2026-12-06
+placements,company,company name,,seed,2026-12-06
+placements,company,organisation,,seed,2026-12-06
+placements,company,organization,,seed,2026-12-06
+placements,company,recruiter,,seed,2026-12-06
+placements,company,employer,,seed,2026-12-06
+placements,company,name of the company,,seed,2026-12-06
+placements,company,organisation name,,seed,2026-12-06
+placements,company,organization name,,seed,2026-12-06
+placements,pay,package,,seed,2026-12-06
+placements,pay,ctc,,seed,2026-12-06
+placements,pay,salary,,seed,2026-12-06
+placements,pay,pay,,seed,2026-12-06
+placements,pay,package lpa,,seed,2026-12-06
+placements,pay,ctc lpa,,seed,2026-12-06
+placements,pay,ctc in lpa,,seed,2026-12-06
+placements,pay,package in lpa,,seed,2026-12-06
+placements,pay,salary lpa,,seed,2026-12-06
+placements,pay,salary in lpa,,seed,2026-12-06
+placements,pay,annual package,,seed,2026-12-06
+placements,pay,annual ctc,,seed,2026-12-06
+alumni,record_id,id,,seed,2026-12-06
+alumni,record_id,alumni id,,seed,2026-12-06
+alumni,record_id,record id,,seed,2026-12-06
+alumni,record_id,student id,,seed,2026-12-06
+alumni,record_id,enrollment no,,seed,2026-12-06
+alumni,record_id,enrolment no,,seed,2026-12-06
+alumni,program,program,,seed,2026-12-06
+alumni,program,programme,,seed,2026-12-06
+alumni,program,course,,seed,2026-12-06
+alumni,program,degree,,seed,2026-12-06
+alumni,batch,batch,,seed,2026-12-06
+alumni,batch,graduation year,,seed,2026-12-06
+alumni,batch,year of passing,,seed,2026-12-06
+alumni,batch,passing year,,seed,2026-12-06
+alumni,batch,passout year,,seed,2026-12-06
+alumni,batch,batch year,,seed,2026-12-06
+alumni,company,company,,seed,2026-12-06
+alumni,company,employer,,seed,2026-12-06
+alumni,company,current employer,,seed,2026-12-06
+alumni,company,organisation,,seed,2026-12-06
+alumni,company,organization,,seed,2026-12-06
+alumni,company,company name,,seed,2026-12-06
+alumni,designation,designation,,seed,2026-12-06
+alumni,designation,job title,,seed,2026-12-06
+alumni,designation,title,,seed,2026-12-06
+alumni,designation,role,,seed,2026-12-06
+alumni,designation,position,,seed,2026-12-06
+alumni,designation,current role,,seed,2026-12-06

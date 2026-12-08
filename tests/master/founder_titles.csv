@@ -1,0 +1,17 @@
+kind,text,is_founder,decided_by,reason
+title,founder,yes,ruling,P25
+title,co founder,yes,ruling,P25
+title,cofounder,yes,ruling,P25
+title,owner,yes,ruling,P25
+title,business owner,yes,ruling,P25
+title,proprietor,yes,ruling,P46
+title,entrepreneur,yes,ruling,P46
+exclusion,business analyst,no,ruling,P19
+exclusion,product owner,no,ruling,P19
+exclusion,process owner,no,ruling,P46
+exclusion,solution owner,no,ruling,P46
+watch_word,founder,,seed,role question for this title says it has a founder-like word
+watch_word,founding,,seed,role question for this title says it has a founder-like word
+watch_word,cofounder,,seed,role question for this title says it has a founder-like word
+watch_word,owner,,seed,role question for this title says it has a founder-like word
+watch_word,business,,seed,role question for this title says it has a founder-like word

@@ -1180,3 +1180,7 @@ continue the handoff first-shared-run-ins0001
 ```
 
 Claude read the handoff back. "Next 1" (his output review, P78) had been done in the review thread that wrote F05 to F15 in `docs/skill-fixer.md`. Popup on round 6 (the AI-signed sector, role and seniority values): "F07 closes it (Recommended)". The values stay in the upload, labelled unverified in `run_summary` (F07), and are never called checked. The INS0001 run is complete, which opens the gate for the skill-fixer batches (`.handoffs/skill-fixes-f02-f15.md`). The handoff gave the count two ways (3,026 and 3,061); it was not recounted.
+
+**P80** (2026-12-08)
+
+Popups after P79: run handoff -> "Move, then delete (Recommended)"; commit -> "Commit now (Recommended)" (commit e1c80c4); next step -> "Start F14 here (Recommended)". F14 plan -> "Go ahead (Recommended)"; Q1, the test "master is not prefilled" -> "Point at tests/master (Recommended)"; Q2, the test "skill folder holds everything" -> "Keep, add header check (Recommended)"; Q3, process -> "CHANGELOG line only (Recommended)". Claude copied `step-16/old_skill/master` (the same as the master at commit 1b9dbcd, plus the header-only `company_pairs.csv`; line endings made LF) to `tests/master/` and pointed the three copies in `tests/test_tool.py` at it. `python -m unittest discover -s tests`: 192 tests OK with no harness (before: 8 failures, 1 error); the live master is unchanged. D93 logged; F14 FIXED.

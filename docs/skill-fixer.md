@@ -32,7 +32,7 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
 | F11 | Master, `branches.csv` general rows | A starter row merges "computer engineering" into "Computer Science and Engineering" for every institute, with no question | FIX AGREED |
 | F12 | Master, `sectors.csv` and `role_families.csv` | The two pick-lists are not enforced; a mistyped sector or family is saved as a new one with no question | FIX AGREED |
 | F13 | Master, `settings.csv` | All 7 values equal the defaults in the code; the file changes nothing today | FIX AGREED (remove) |
-| F14 | Tests, `tests/test_tool.py` | The tests copy the live master, which now holds a real run's answers: 8 failures and 1 error. They pass only through a harness kept in the ignored workspace folder | FIX AGREED |
+| F14 | Tests, `tests/test_tool.py` | The tests copy the live master, which now holds a real run's answers: 8 failures and 1 error. They pass only through a harness kept in the ignored workspace folder | FIXED (P80, D93) |
 | F15 | Repo, `skills/raw-data-cleanup-workspace/` | 23 MB of skill-creator snapshots and eval runs, not in git. Steps 01 to 15 are not needed; step 16 is needed until F14 is fixed | FIX AGREED (remove, in two parts) |
 
 ## Detail
@@ -353,6 +353,7 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   3. Done when `python -m unittest discover -s tests` gives 192 tests OK with no harness. Then F15 part 2 can go ahead.
   4. Rule to add to the skill's change notes: a change to a list's columns is made in `tests/master/` too.
 - **Not checked:** the 9 failing tests were counted, not read one by one. If any fails for another reason, it shows up in step 3.
+- **Built (P80, 2026-12-08):** `tests/master/` copied from `step-16/old_skill/master` (checked against commit 1b9dbcd: the same apart from line endings, plus the header-only `company_pairs.csv`). `tests/test_tool.py` copies it in both places and reads it in `Rules`; "master is not prefilled" now guards it; "skill folder holds everything" still lists the live master's files and also checks that `tests/master/` has the code's headings. Plain `python -m unittest discover -s tests`: 192 tests OK. CHANGELOG line, no version bump (Q3). Status: FIXED. F15 part 2 (delete `step-16`) may now go ahead on his word.
 - **Status:** FIX AGREED
 
 ### F15 - `skills/raw-data-cleanup-workspace/` can be removed, in two parts

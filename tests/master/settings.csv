@@ -1,0 +1,8 @@
+key,value
+recruiter_window_years,2
+min_batch_records,30
+header_scan_rows,50
+close_match_ratio,0.88
+pay_rupees_from,100000
+pay_lpa_max,200
+pay_lpa_min,0.5

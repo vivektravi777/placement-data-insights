@@ -13,6 +13,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SKILL = os.path.join(ROOT, "skills", "raw-data-cleanup")
+# The starter master (no institute, no company): the tests copy this, never the skill's live master, which holds
+# real runs' answers (D68). A change to a list's columns is made here too (F14, D93).
+TEST_MASTER = os.path.join(HERE, "master")
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 sys.path.insert(0, HERE)
 
@@ -106,7 +109,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="cleanup_test_")
         self.master = os.path.join(self.tmp, "master")
-        shutil.copytree(os.path.join(SKILL, "master"), self.master)
+        shutil.copytree(TEST_MASTER, self.master)
         m = Master(self.master)
         self.inst = m.add_institute("Demo Institute of Technology")
         if self.GAPS_ANSWERED_BEFORE:
@@ -633,7 +636,7 @@ class DemoRun(Base):
         os.makedirs(other)
         make_samples.demo_files(out=other, shuffle=99)
         self.master = os.path.join(self.tmp, "master2")
-        shutil.copytree(os.path.join(SKILL, "master"), self.master)
+        shutil.copytree(TEST_MASTER, self.master)
         Master(self.master).add_institute("Demo Institute of Technology")
         res4 = self.start([os.path.join(other, "demo_placements.xlsx")], [os.path.join(other, "demo_alumni.csv")])
         res4 = self.sit(res4)
@@ -1311,7 +1314,7 @@ class Defects(Base):
 class Rules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.m = Master(os.path.join(SKILL, "master"))
+        cls.m = Master(TEST_MASTER)
 
     def test_branch_names_are_standard(self):
         # his ruling (P59): one standard Indian name per branch; raw spellings are aliases of it
@@ -1780,6 +1783,11 @@ class RealTestReadiness(Base):
         files = sorted(f for f in os.listdir(os.path.join(SKILL, "master")) if f.endswith(".csv"))
         self.assertEqual(files, sorted(k + ".csv" for k in HEADERS))
         self.assertEqual(len(files), 21)                                     # 21 since 3.5.0: company_pairs
+        # the tests' starter master has the same lists, with the headings the code writes
+        self.assertEqual(sorted(f for f in os.listdir(TEST_MASTER) if f.endswith(".csv")), files)
+        for f in files:
+            with open(os.path.join(TEST_MASTER, f), encoding="utf-8") as fh:
+                self.assertEqual(fh.readline().strip().split(","), list(HEADERS[f[:-4]]), f)
         # no script reaches outside the skill folder
         for f in os.listdir(os.path.join(SKILL, "scripts")):
             if f.endswith(".py"):

@@ -1,0 +1,44 @@
+alias,degree,degree_level,program_group
+b tech,B.Tech,Bachelor,Engineering
+btech,B.Tech,Bachelor,Engineering
+bachelor of technology,B.Tech,Bachelor,Engineering
+b e,B.E.,Bachelor,Engineering
+be,B.E.,Bachelor,Engineering
+bachelor of engineering,B.E.,Bachelor,Engineering
+m tech,M.Tech,Master,Engineering
+mtech,M.Tech,Master,Engineering
+master of technology,M.Tech,Master,Engineering
+m e,M.E.,Master,Engineering
+master of engineering,M.E.,Master,Engineering
+mba,MBA,Master,Management
+m b a,MBA,Master,Management
+master of business administration,MBA,Master,Management
+pgdm,PGDM,Master,Management
+post graduate diploma in management,PGDM,Master,Management
+bba,BBA,Bachelor,Management
+b b a,BBA,Bachelor,Management
+bachelor of business administration,BBA,Bachelor,Management
+b sc,B.Sc,Bachelor,Arts and Science
+bsc,B.Sc,Bachelor,Arts and Science
+bachelor of science,B.Sc,Bachelor,Arts and Science
+m sc,M.Sc,Master,Arts and Science
+msc,M.Sc,Master,Arts and Science
+master of science,M.Sc,Master,Arts and Science
+b com,B.Com,Bachelor,Arts and Science
+bcom,B.Com,Bachelor,Arts and Science
+bachelor of commerce,B.Com,Bachelor,Arts and Science
+m com,M.Com,Master,Arts and Science
+mcom,M.Com,Master,Arts and Science
+master of commerce,M.Com,Master,Arts and Science
+ba,BA,Bachelor,Arts and Science
+b a,BA,Bachelor,Arts and Science
+bachelor of arts,BA,Bachelor,Arts and Science
+ma,MA,Master,Arts and Science
+m a,MA,Master,Arts and Science
+master of arts,MA,Master,Arts and Science
+b des,B.Des,Bachelor,Design
+bdes,B.Des,Bachelor,Design
+bachelor of design,B.Des,Bachelor,Design
+m des,M.Des,Master,Design
+mdes,M.Des,Master,Design
+master of design,M.Des,Master,Design

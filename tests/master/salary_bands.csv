@@ -1,0 +1,6 @@
+column,label,min_lpa,max_lpa
+band_lt4,<4,,4
+band_4_6,4-6,4,6
+band_6_10,6-10,6,10
+band_10_20,10-20,10,20
+band_20_plus,20+,20,

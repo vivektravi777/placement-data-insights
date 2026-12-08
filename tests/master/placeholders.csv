@@ -1,0 +1,54 @@
+kind,text
+blank_value,others
+blank_value,other
+blank_value,na
+blank_value,n a
+blank_value,none
+blank_value,nil
+blank_value,null
+blank_value,not applicable
+blank_value,not available
+blank_value,unknown
+footer_word,total
+footer_word,grand total
+footer_word,sub total
+footer_word,subtotal
+footer_word,prepared by
+footer_word,checked by
+footer_word,verified by
+footer_word,approved by
+footer_word,signature
+footer_word,sign
+footer_word,note
+footer_word,notes
+footer_word,average
+footer_word,avg
+footer_word,mean
+footer_word,median
+footer_word,highest
+footer_word,lowest
+footer_word,maximum
+footer_word,minimum
+footer_word,max
+footer_word,min
+footer_word,count
+footer_word,no of offers
+footer_word,number of offers
+footer_word,no of students
+footer_word,number of students
+footer_word,summary
+legal_suffix,pvt
+legal_suffix,private
+legal_suffix,ltd
+legal_suffix,limited
+legal_suffix,llp
+legal_suffix,llc
+legal_suffix,inc
+legal_suffix,incorporated
+legal_suffix,corp
+legal_suffix,corporation
+legal_suffix,co
+legal_suffix,company
+legal_suffix,plc
+legal_suffix,gmbh
+legal_suffix,india

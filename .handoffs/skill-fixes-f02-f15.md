@@ -41,7 +41,7 @@ reported after each batch and Vivek's OK before the next.
 
 0. [x] Gate cleared (P79): the INS0001 run is complete (`.handoffs/first-shared-run-ins0001.md`, round 6). Rule P60: fixes start only
    after the run is complete. Do not start batch 1 before he says the run is done.
-1. Batch 1, F14: starter master in `tests/master/`; tests copy it. Done = `python -m unittest discover -s tests`
+1. [x] (P80, D93: 192 OK, not committed yet) Batch 1, F14: starter master in `tests/master/`; tests copy it. Done = `python -m unittest discover -s tests`
    gives 192 OK with no harness. Touches `tests/` only, not the skill.
 2. Batch 2, upload columns: F05 (`pay_lpa_2`, higher pay in median and bands), F06 (drop `employer_type` from the
    upload), F07 (first read the existing `run_summary` line "AI answers to confirm"; build only if it is not enough).

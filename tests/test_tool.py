@@ -576,6 +576,18 @@ class DemoRun(Base):
         self.assertEqual(len(sheet(upload, "placements_clean")), len(res.placements))
         self.assertEqual(len(sheet(self.ops, "audit")), len(res.placements) + len(res.alumni))
 
+    def test_run_summary_shows_the_share_of_ai_estimates(self):
+        # fix F07: sector and role family each get a line with the share of upload rows resting on an unverified AI answer
+        upload, res = self.full()
+        lines = {r["measure"]: r["value"] for r in sheet(self.ops, "run_summary")}
+        for measure, rows, flag in (("Sector: AI estimate, unverified (placements_clean)", res.placements, "_ai_sector"),
+                                    ("Sector: AI estimate, unverified (alumni_clean)", res.alumni, "_ai_sector"),
+                                    ("Role family: AI estimate, unverified (alumni_clean)", res.alumni, "_ai_role")):
+            n = sum(1 for r in rows if r[flag])
+            self.assertTrue(str(lines[measure]).startswith("%d of %d rows (" % (n, len(rows))), (measure, lines[measure]))
+        self.assertEqual(lines["Role family: AI estimate, unverified (alumni_clean)"].split(" (")[0],
+                         "0 of %d rows" % len(res.alumni))           # in the demo a person signed every answer
+
     def test_upload_workbook_shape(self):
         upload, res = self.full()
         self.assertEqual([s.name for s in read_xlsx(upload)],
@@ -583,10 +595,11 @@ class DemoRun(Base):
         # the column lists are written out here on purpose: they are the contract in docs/output_structure.md
         self.assertEqual(list(sheet(upload, "placements_clean")[0]),
                          ["placement_id", "graduating_year", "degree", "branch", "offer_type", "company_id",
-                          "company_name", "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa", "note"])
+                          "company_name", "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa",
+                          "pay_lpa_2", "note"])                                         # pay_lpa_2: fix F05
         self.assertEqual(list(sheet(upload, "alumni_clean")[0]),
                          ["uuid", "program_group", "degree", "degree_level", "branch", "graduating_year", "company_id",
-                          "company_name", "sector", "employer_type", "role", "role_family", "seniority_level"])
+                          "company_name", "sector", "role", "role_family", "seniority_level"])   # no employer_type: F06
         self.assertEqual(list(sheet(upload, "company_summary")[0]),
                          ["company_id", "company_name", "sector", "students_placed_total", "first_seen_year",
                           "last_seen_year", "years_active", "alumni_count", "recruiter_status", "is_untapped",
@@ -707,8 +720,10 @@ class DemoRun(Base):
         self.assertEqual([a for a in al if a["graduating_year"] is None], [])          # a year is required (step 7)
         self.assertEqual([h["hold_reason"] for h in res.held if h["table"] == "alumni" and h["decision"] == "rejected"
                           and "Team Lead" not in h["raw_values"]], ["batch_unreadable"])
-        unknown = [a for a in al if a["employer_type"] == "Unknown"]
+        # employer_type is not an upload column (fix F06); the run still knows it and counts alumni with it
+        unknown = [a for a in res.alumni if a["employer_type"] == "Unknown"]
         self.assertEqual(len(unknown), 2)                                          # "NA" and "Self"
+        self.assertEqual([a for a in unknown if a["company_id"]], [])              # no employer, no company ID
         self.assertEqual({a["program_group"] for a in al}, {"Engineering", "Management", "Arts and Science", "Design"})
         comp = {c["company_name"]: c for c in sheet(upload, "company_summary")}
         self.assertEqual(comp["Initech Labs"]["is_untapped"], "Yes")
@@ -2398,6 +2413,34 @@ class DoubleOffer(Base):
         self.assertTrue(p["note"].startswith("Two pays in the file"))
         self.assertTrue(self.balance_ok(res))
 
+    def test_two_pays_are_both_kept_when_a_person_gives_each(self):
+        # fix F05: keep=both;pay=;pay2= keeps each company's pay; the batch reads the student at the higher pay
+        res = self.start([self.write("p_2022-23.csv", self.HEAD + "2022-23,B.Tech,Civil Engineering,\"%s\",6 / 8\n" % self.TWO)])
+        h = self.held_one(res)
+        self.assertIn("keep=both;pay=6;pay2=8 (check the order", h["suggestion"])       # the order written, never applied
+        for bad in ("keep=a;pay=6;pay2=8", "keep=both;pay2=8"):
+            with self.assertRaises(decide.DecisionError, msg=bad):
+                self.keep(h, bad)
+        self.keep(h, "keep=both;pay=8;pay2=6")                   # the person says Acme paid 8 and Globex 6
+        res = self.again()
+        p = res.placements[0]
+        self.assertEqual((p["pay_lpa"], p["pay_lpa_2"], p["company_name_2"]), (8, 6, "Globex Engineering"))
+        self.assertTrue(p["note"].startswith("Two pays for two companies"))
+        self.assertEqual((res.batches[0]["students_placed"], res.batches[0]["pay_median"]), (1, 8))
+        given = sorted((c["column"], c["after"]) for c in res.change if c["rule"] == "value_given_in_sitting")
+        self.assertEqual(given, [("pay_lpa", "8"), ("pay_lpa_2", "6")])
+        self.assertTrue(self.balance_ok(res))
+
+    def test_the_higher_of_two_pays_counts_in_the_median_and_bands(self):
+        res = self.start([self.write("p_2022-23.csv", self.HEAD
+                                     + "2022-23,B.Tech,Civil Engineering,\"%s\",4 / 12\n" % self.TWO
+                                     + "2022-23,B.Tech,Civil Engineering,Northwind Systems,5\n")])
+        self.keep(self.held_one(res), "keep=both;pay=4;pay2=12")
+        b = self.again().batches[0]
+        self.assertEqual((b["students_placed"], b["pay_median"]), (2, 8.5))           # median of 5 and 12, not of 4, 5, 12
+        self.assertEqual(sum(v for k, v in b.items() if k.startswith("band_")), 2)         # two students in the bands
+        self.assertEqual(b["band_lt4"], 0)                                              # 4 LPA is not read for the student
+
     def test_keep_one_company_or_remove_the_row(self):
         res = self.start([self.write("p_2022-23.csv", self.HEAD
                                      + "2022-23,B.Tech,Civil Engineering,\"%s\",6\n" % self.TWO
@@ -2595,6 +2638,12 @@ class AiSuggestions(Base):
         self.assertEqual(sorted(i["field"] for i in res.to_confirm), ["role", "sector", "seniority"])
         self.assertEqual({a["uuid"]: a["sector"] for a in res.alumni}["id-1"], "IT Services")
         self.assertIn("AI answers to confirm|3", self.notes_of_ops())
+        # fix F07: the AI-signed sector and role family are counted as a share of the upload rows
+        n = len(res.alumni)
+        self.assertIn("Sector: AI estimate, unverified (alumni_clean)|%d of %d rows" % (
+            sum(1 for a in res.alumni if a["company_name"] == "Northwind Systems"), n), self.notes_of_ops())
+        self.assertIn("Role family: AI estimate, unverified (alumni_clean)|%d of %d rows" % (
+            sum(1 for a in res.alumni if a["role"] == "Growth Wrangler"), n), self.notes_of_ops())
         conf = {i["field"]: i for i in res.to_confirm}
         with self.assertRaises(decide.DecisionError):
             self.decide(conf["sector"], "approved", by="Claude", reason="sure")  # an AI never confirms itself
@@ -2607,6 +2656,7 @@ class AiSuggestions(Base):
                          ("Marketing", "yes"))
         self.assertEqual(m.seniority_title["growth wrangler"]["verified"], "yes")
         self.assertEqual(self.again().to_confirm, [])
+        self.assertIn("Sector: AI estimate, unverified (alumni_clean)|0 of %d rows" % n, self.notes_of_ops())
 
     def notes_of_ops(self):
         return " ## ".join("|".join(str(c) for c in r[2:4]) for r in sheet_grid(self.ops, "run_summary"))

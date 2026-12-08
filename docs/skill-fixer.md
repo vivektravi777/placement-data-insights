@@ -23,9 +23,9 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
 | F02 | Sitting, every round | Questions do not say which file and sheet the doubt comes from | FIX AGREED |
 | F03 | Master, degree and branch lists | No closed standard list; free-text answers can create duplicates; no degree to branch link | FIX AGREED (data first) |
 | F04 | Pass 1 company check, run INS0001 | One company split under its initials, an older name, or spaced initials; no way to merge two known companies | FIXED (3.5.0) |
-| F05 | Upload, `placements_clean`, two-offer rows | A second pay has no column; with two pays only one reaches the upload | FIX AGREED |
-| F06 | Upload, `alumni_clean` | `employer_type` is the tool's own addition and repeats what `sector` and a blank company already say | FIX AGREED |
-| F07 | Upload, `sector` and `role_family` | Most values are AI-signed and unverified; the reader of the output is not clearly told | FIX AGREED (check the existing line first) |
+| F05 | Upload, `placements_clean`, two-offer rows | A second pay has no column; with two pays only one reaches the upload | FIXED (P81, D94) |
+| F06 | Upload, `alumni_clean` | `employer_type` is the tool's own addition and repeats what `sector` and a blank company already say | FIXED (P81, D94) |
+| F07 | Upload, `sector` and `role_family` | Most values are AI-signed and unverified; the reader of the output is not clearly told | FIXED (P81, D94) |
 | F08 | Upload, `company_id` columns | The campus and the platform do not know the ID | DROPPED (keep for now) |
 | F09 | Master, after a rename or merge | No list of institutes whose earlier upload now carries an old company name | NEW (parked) |
 | F10 | Master, `branches.csv` | The `program_group` column is nearly unused; the group comes from the degree | FIX AGREED (test first) |
@@ -195,7 +195,9 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   4. One pay for both companies: unchanged (`pay_lpa` plus the note "Pay company not clear", `pay_lpa_2` blank).
   5. Update `docs/output_structure.md`, `docs/design.md`, SKILL.md, `references/answers.md`, the ops log README text, a D-entry, `CHANGELOG.md`; tests for the column list and for the median with two pays.
 - **Open at build time:** which company's pay goes in which column when the file does not say (Claude's proposal: in the order written).
-- **Status:** FIX AGREED
+- **Answered at build (P81):** "Person gives, tool suggests": the held row suggests `keep=both;pay=6;pay2=8` in the order written; a person gives both pays; the tool never applies the order itself.
+- **Built:** 4.0.0 (D94). Tests: two pays kept, wrong `pay2` answers refused, the higher pay in the median and bands.
+- **Status:** FIXED (P81, D94)
 
 ### F06 - `employer_type` in the upload repeats other columns
 
@@ -217,7 +219,9 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   2. `master/companies.csv` keeps its `employer_type` column; the counting does not change.
   3. Update `docs/output_structure.md`, `docs/design.md` (insights 6 and 10 read it today), SKILL.md, a D-entry, `CHANGELOG.md`; tests for the column list.
 - **Not checked:** why his file shows many `Unknown`. Claude did not open the output workbook in the review. Likely blank company cells; confirm at build time on the run's own numbers.
-- **Status:** FIX AGREED
+- **Checked at build (P81, counts only):** 36 of 2,154 alumni rows were `Unknown`, all with no company. Not many.
+- **Built:** 4.0.0 (D94).
+- **Status:** FIXED (P81, D94)
 
 ### F07 - AI-signed sectors and roles are not clearly labelled in the output
 
@@ -232,7 +236,9 @@ Status words: `NEW` (logged, cause not known) · `CAUSE FOUND` · `FIX AGREED` (
   1. Read the existing `run_summary` line. If it already tells the reader how much of the sector and role data is an AI estimate, nothing is built and this becomes DROPPED.
   2. If it is not enough: split it into sectors and roles, and add the share of upload rows that rest on an unverified answer, worded "AI estimate, unverified".
   3. No change to who may sign what.
-- **Status:** FIX AGREED (check the existing line first)
+- **Checked at build (P81):** the existing line is one count of answers (sector, role and seniority mixed), with no share of rows. Not enough: "Build the split".
+- **Built:** 4.0.0 (D94): three `run_summary` lines, `Sector: AI estimate, unverified` (placements_clean, alumni_clean) and `Role family: AI estimate, unverified` (alumni_clean), each "n of N rows (x%)". Seniority has no line of its own; it stays in the count line.
+- **Status:** FIXED (P81, D94)
 
 ### F08 - `company_id` in the upload: keep or move
 

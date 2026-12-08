@@ -5,7 +5,7 @@ description: Turn an institute's raw placement and alumni files (xlsx, xls or cs
 
 # raw-data-cleanup
 
-Version 3.5.2 (history in `CHANGELOG.md`).
+Version 4.0.0 (history in `CHANGELOG.md`).
 
 You run the placement clean-up tool with an ops person. The scripts do the work; you run
 them, show the person what needs a decision, and record what they decide.
@@ -303,7 +303,9 @@ Use this structure, so the person can check that nothing was lost:
    to see it in chat.
 5. **What was learned.** New entries now in the master lists (they are not asked again).
 6. **AI answers still to confirm.** The count from `run_summary` and the `ROUND 6` list: the
-   values you signed, used in the upload but not verified. Say who should check them.
+   values you signed, used in the upload but not verified. Say who should check them. Read out
+   the three `AI estimate, unverified` lines too: the share of upload rows whose sector or role
+   family rests on an unconfirmed AI answer, so the reader knows how much of it is a guess.
    Also read out any `run_summary` warning (for example one company given two sectors), and
    the count of new companies added to master, not confirmed.
 7. **Company spellings combined.** The `company_combining` sheet of the ops log: each raw

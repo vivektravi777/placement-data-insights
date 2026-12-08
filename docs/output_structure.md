@@ -25,7 +25,8 @@ institute (P46).
 | `company_name` | text | `Northwind Systems` | Keep | Beside the ID so the row reads on its own (P46) |
 | `sector` | text | `IT Services` | Keep | Insight 5; one value per company |
 | `company_id_2`, `company_name_2`, `offer_type_2` | text or blank | `C-A07713EE` | Keep | Second company when a person kept both names of one cell; the row stays one student |
-| `pay_lpa` | number or blank | `7.5` | Keep | Insights 1, 3, 4. Always LPA: `800000` in the file is `8` here. Blank only for a record from a counts sheet a person chose to expand |
+| `pay_lpa` | number or blank | `7.5` | Keep | Insights 1, 3, 4. Always LPA: `800000` in the file is `8` here. Blank only for a record from a counts sheet a person chose to expand. With two companies and two pays, the first company's pay |
+| `pay_lpa_2` | number or blank | `8` | Keep | The second company's pay, given by a person (`keep=both;pay=...;pay2=...`); blank otherwise. The median and the bands read the student once, at the higher of the two pays (F05, 4.0.0) |
 | `note` | text or blank | `Pay company not clear` | Keep | Bracket text a person sent to the note, or a two-company note |
 | `academic_year` | text | `2020-21` | Drop | Worked out from `graduating_year` |
 | `salary_band` | text | `6-10` | Drop | Worked out from `pay_lpa`; applied in `batch_summary` |
@@ -33,7 +34,7 @@ institute (P46).
 | `source_file`, `source_sheet`, `source_row` | | `2020-21`, `14` | Move to `audit` | Trace, not insight |
 | `degree_raw`, `branch_raw`, `company_raw`, `pay_raw` | text | `Northwind systems ` | Move to `audit` | Raw values |
 
-Result: **13 columns**.
+Result: **14 columns** (13 before 4.0.0; `pay_lpa_2` added, F05).
 
 ## `alumni_clean` - one row per alumni record
 
@@ -48,7 +49,7 @@ Result: **13 columns**.
 | `company_id` | text or blank | `C-4F9A1C07` | Keep | Insights 6, 10, 11, 13 |
 | `company_name` | text or blank | `Northwind Systems` | Keep | Beside the ID (P46) |
 | `sector` | text or blank | `IT Services` | Keep | Insight 6 |
-| `employer_type` | text | `Company` / `Education` / `Unknown` | Keep | Keeps colleges and unknowns out of insights 6 and 10 |
+| `employer_type` | text | `Company` / `Education` / `Unknown` | Drop (4.0.0, F06) | Repeats other columns: `Education` is the sector, `Unknown` is a blank `company_id`. Kept in `master/companies.csv`, where it still keeps colleges and non-employers out of `alumni_count` |
 | `role` | text | `Software Engineer` | Keep | Insight 7 |
 | `role_family` | text | `Software Engineering`, `Founder` | Keep | Insights 7, 8 (`Founder` = entrepreneurs) |
 | `seniority_level` | text | `Entry` / `Mid` / `Senior` / `Leadership` / `Unknown` | Keep | Insight 7. Plain titles are asked once and saved |
@@ -57,7 +58,7 @@ Result: **13 columns**.
 | `program_raw`, `batch_raw`, `company_raw`, `designation_raw` | text | | Move to `audit` | Raw values |
 | `source_file`, `source_row` | | | Move to `audit` | Trace |
 
-Result: **13 columns**.
+Result: **12 columns** (13 before 4.0.0; `employer_type` dropped, F06).
 
 ## `company_summary` - one row per company
 
@@ -234,22 +235,22 @@ One row per record that reached the upload workbook. Shows before and after for 
 
 `placements_clean`
 
-| placement_id | graduating_year | degree | branch | offer_type | company_id | company_name | sector | company_id_2 | company_name_2 | offer_type_2 | pay_lpa | note |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| P-2021-a3f9c2 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | |
-| P-2021-a3f9c2-02 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | |
-| P-2022-0d51b8 | 2022 | B.Tech | Mechanical Engineering | PPO | C-A07713EE | Globex Engineering | Unknown | C-4F9A1C07 | Northwind Systems | Placement | 4.2 | Pay company not clear |
+| placement_id | graduating_year | degree | branch | offer_type | company_id | company_name | sector | company_id_2 | company_name_2 | offer_type_2 | pay_lpa | pay_lpa_2 | note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| P-2021-a3f9c2 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | | |
+| P-2021-a3f9c2-02 | 2021 | B.Tech | Computer Engineering | Placement | C-4F9A1C07 | Northwind Systems | IT Services | | | | 7.5 | | |
+| P-2022-0d51b8 | 2022 | B.Tech | Mechanical Engineering | PPO | C-A07713EE | Globex Engineering | Unknown | C-4F9A1C07 | Northwind Systems | Placement | 4.2 | | Pay company not clear |
 
 Rows 1 and 2 are identical in the raw file: two hires, the first bare, the second `-02`.
 Row 3 is one student whose cell named two companies; the person kept both.
 
 `alumni_clean`
 
-| uuid | program_group | degree | degree_level | branch | graduating_year | company_id | company_name | sector | employer_type | role | role_family | seniority_level |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 9c1e... | Engineering | B.Tech | Bachelor | Computer Engineering | 2021 | C-4F9A1C07 | Northwind Systems | IT Services | Company | Senior Software Engineer | Software Engineering | Senior |
-| 41ab... | Management | MBA | Master | Unknown | 2012 | | | | Unknown | Founder | Founder | Leadership |
-| 77d0... | Engineering | B.Tech | Bachelor | Civil Engineering | 2019 | C-A07713EE | Globex Engineering | Unknown | Company | Product Owner | Product | Mid |
+| uuid | program_group | degree | degree_level | branch | graduating_year | company_id | company_name | sector | role | role_family | seniority_level |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 9c1e... | Engineering | B.Tech | Bachelor | Computer Engineering | 2021 | C-4F9A1C07 | Northwind Systems | IT Services | Senior Software Engineer | Software Engineering | Senior |
+| 41ab... | Management | MBA | Master | Unknown | 2012 | | | | Founder | Founder | Leadership |
+| 77d0... | Engineering | B.Tech | Bachelor | Civil Engineering | 2019 | C-A07713EE | Globex Engineering | Unknown | Product Owner | Product | Mid |
 
 `company_summary`
 

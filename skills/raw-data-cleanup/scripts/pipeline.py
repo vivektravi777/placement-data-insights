@@ -38,9 +38,9 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # t
 # the upload has no institute_id column: one upload is one institute. company_name and sector sit beside
 # company_id so a sheet reads on its own. offer_type_2 and the *_2 company columns are for a student with two offers
 PLACEMENT_COLS = ["placement_id", "graduating_year", "degree", "branch", "offer_type", "company_id", "company_name",
-                  "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa", "note"]
+                  "sector", "company_id_2", "company_name_2", "offer_type_2", "pay_lpa", "pay_lpa_2", "note"]
 ALUMNI_COLS = ["uuid", "program_group", "degree", "degree_level", "branch", "graduating_year", "company_id",
-               "company_name", "sector", "employer_type", "role", "role_family", "seniority_level"]
+               "company_name", "sector", "role", "role_family", "seniority_level"]
 COMPANY_COLS = ["company_id", "company_name", "sector", "students_placed_total", "first_seen_year",
                 "last_seen_year", "years_active", "alumni_count", "recruiter_status", "is_untapped", "has_alumni_today"]
 HELD_COLS = ["held_id", "table", "source_file", "source_sheet", "source_row", "raw_values", "hold_reason",
@@ -67,7 +67,8 @@ TO_RELEASE = {
     "year_unreadable": "Give the graduating year (changed: year=...), keep the row with year Unknown (unknown), or reject the row",
     "two_companies_in_cell": ("Keep the first company (changed: keep=a), the second (keep=b), or both on this one row "
                               "(keep=both), or remove the row (removed). One row is one student: it is never split. "
-                              "Add ;pay=6.5 when the pay cell has a pay for each company. Add ;place=yes to keep=a or keep=b "
+                              "With keep=both, add ;pay=6.5;pay2=8 when the pay cell has a pay for each company: pay for the first company, "
+                              "pay2 for the second. With keep=a or keep=b, add ;pay=6.5 for the kept company's pay. Add ;place=yes to keep=a or keep=b "
                               "when the other name is a place (saved to master/place_words.csv)"),
     "out_of_scope": "Approve to keep it out, or change it into a placement (changed: company=...)",
     "not_data_unclear": "Approve if this is a real data row, reject if it is a footer or note",
@@ -175,6 +176,21 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         """The saved answer when a person removed every row with this value, else None."""
         return m.removal(inst, field, key)
 
+    def two_pays(row):
+        """Fix F05: a pay cell with exactly two readable pays ("6/8", "6 LPA, 8 LPA"), in the order written, else None.
+        Only ever shown as a suggestion: a person says which pay belongs to which company."""
+        pieces = [x for x in re.split(r"\s*(?:/|,|&|\band\b)\s*", s(row.get("pay")), flags=re.I) if x.strip()]
+        if len(pieces) != 2:
+            return None
+        got = [clean.parse_pay(x, row.get("pay_unit"), "", m.setting("pay_rupees_from", 100000),
+                               m.setting("pay_lpa_max", 200), m.setting("pay_lpa_min", 0.5))[0] for x in pieces]
+        return None if None in got else got
+
+    def two_pay_hint(row):
+        got = two_pays(row)
+        return ("" if not got else ". The pay cell has two pays: if each company pays one, in the order written that "
+                "is keep=both;pay=%s;pay2=%s (check the order against the file)" % (s(got[0]), s(got[1])))
+
     def placement_step_a(row, released=False):
         """Return ("held", reason, detail), ("removed", detail, saved answer) or ("part", partial record)."""
         if row.get("removed"):
@@ -187,7 +203,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             # a person said which company the student has (ruling P45): the first, the second, or both on one row
             keep = row.get("keep")
             if keep not in ("a", "b", "both"):
-                return "held", "two_companies_in_cell", cell["reason"]
+                return "held", "two_companies_in_cell", cell["reason"] + two_pay_hint(row)
             if len(cell["parts"]) != 2:
                 return "held", "two_companies_in_cell", ("The cell holds %d names, so keep=a/b/both cannot say which: "
                                                          "type the company (changed: company=...)" % len(cell["parts"]))
@@ -222,9 +238,21 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                 elif two:
                     # two pays for two companies: a person says which pay the row keeps (ruling P45)
                     problem += (". The company cell has two companies: if this is one pay for each, give the pay "
-                                "the row keeps with the same answer (changed: keep=%s;pay=...)" % row["keep"])
+                                "the row keeps with the same answer (changed: keep=%s;pay=...)" % row["keep"]
+                                + (", or keep=both;pay=...;pay2=... to keep both pays" if row["keep"] == "both" else "")
+                                + two_pay_hint(row))
                 return "held", "pay_unreadable", problem
-        part = {"row": row, "year": year if year == clean.UNKNOWN else int(year), "pay": pay, "pay_note": pay_note, "cell": cell, "cell2": cell2,
+        pay2 = None
+        if row.get("pay2") not in (None, ""):
+            # fix F05: the second company's pay, typed by a person with keep=both. Read like any typed pay (rulings P35, P40)
+            pay2, _, problem = clean.parse_pay(
+                row["pay2"], "lpa", "", m.setting("pay_rupees_from", 100000),
+                float("inf") if row.get("pay_confirmed") else m.setting("pay_lpa_max", 200),
+                0 if row.get("pay_confirmed") else m.setting("pay_lpa_min", 0.5))
+            if pay2 is None:
+                return "held", "pay_unreadable", ("Second pay (pay2): %s. It must be in LPA; give it again, with "
+                                                  "pay_confirmed=yes if it really is the pay" % problem)
+        part = {"row": row, "year": year if year == clean.UNKNOWN else int(year), "pay": pay, "pay2": pay2, "pay_note": pay_note, "cell": cell, "cell2": cell2,
                 "keep": row.get("keep") if two else None, "wait": False}
         for c in (cell, cell2):
             gone = c and c["status"] == "review" and removed_by("offer_tag", c["name"].lower())
@@ -321,6 +349,8 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                 new["keep"] = ov["keep"].strip().lower()
             if "unknown" in ov:
                 new["unknown"] = ov["unknown"]
+            if "pay2" in ov:
+                new["pay2"] = ov["pay2"]       # fix F05: the second company's pay, with keep=both
             for k in ("year", "program", "branch", "company", "pay"):
                 if k in ov:
                     new[k] = ov[k]
@@ -342,7 +372,7 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
             a2["released_by"] = dec["decided_by"]
             a2["held_id"] = hid
             # the row as received stays the raw value in audit and change_log; what the person typed is logged as theirs
-            a2["orig"], a2["given"] = row, {k for k in ("year", "program", "branch", "company", "pay") if k in ov}
+            a2["orig"], a2["given"] = row, {k for k in ("year", "program", "branch", "company", "pay", "pay2") if k in ov}
             a2["unknown"] = ov.get("unknown")
             a2["raw"] = raw
             released.append(a2)
@@ -647,10 +677,13 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
         canon = m.company[cid]["company"] if cid else clean.UNKNOWN
         canon2 = m.company[cid2]["company"] if cid2 else None
         # one pay for two companies: the file does not say which company pays it (ruling P45).
-        # Two pays: a person chose the one the row keeps
+        # Two pays (fix F05): a person gave each company's pay, pay_lpa for the first and pay_lpa_2 for the second
         note = cell.get("note") or None
+        pay2 = part.get("pay2") if cid2 else None
         if cid2:
-            note = "; ".join(x for x in (note, "Two pays in the file for two companies: a person chose this pay"
+            note = "; ".join(x for x in (note, "Two pays for two companies: a person gave pay_lpa for the first and "
+                                         "pay_lpa_2 for the second" if pay2 is not None else
+                                         "Two pays in the file for two companies: a person chose this pay"
                                          if "pay" in part.get("given", ()) else
                                          "Pay company not clear: one pay for two companies") if x)
         res.placements.append({"placement_id": pid, "graduating_year": part["year"], "degree": prog["degree"],
@@ -658,14 +691,18 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                                "company_id": cid, "company_name": canon, "sector": sector_of(cid) if cid else clean.UNKNOWN,
                                "company_id_2": cid2, "company_name_2": canon2,
                                "offer_type_2": cell2["offer_type"] if cid2 else None,
-                               "pay_lpa": part["pay"], "note": note})
+                               "pay_lpa": part["pay"], "pay_lpa_2": pay2, "note": note,
+                               # fix F07: the row's sector rests on an AI answer no person has confirmed
+                               "_ai_sector": bool(cid) and master.ai_unverified(m.company[cid])})
         n0 = len(res.change)
         # orig is the row as received. For a held row released with values typed by a person, those values
         # are logged as the person's, against the raw value; they are never shown as the raw value
         orig, given = part.get("orig", row), part.get("given", ())
         final = {"year": ("graduating_year", part["year"]), "program": ("degree", prog["degree"]),
-                 "branch": ("branch", prog["branch"]), "company": ("company", canon), "pay": ("pay_lpa", part["pay"])}
-        for f in ("year", "program", "branch", "company", "pay"):
+                 "branch": ("branch", prog["branch"]), "company": ("company", canon), "pay": ("pay_lpa", part["pay"]),
+                 "pay2": ("pay_lpa_2", pay2)}
+        orig = dict(orig, pay2=orig.get("pay"))        # the raw value behind a typed second pay is the same pay cell
+        for f in ("year", "program", "branch", "company", "pay", "pay2"):
             if f in given:
                 log("placements", pid, final[f][0], orig.get(f), final[f][1], "value_given_in_sitting",
                     "A person typed '%s' in a held-row decision" % s(row[f]), action="decided", by=part["released_by"])
@@ -844,7 +881,11 @@ def compute(master_dir, inst, placement_files, alumni_files, layouts_at_start=No
                            "company_name": m.company[cid]["company"] if cid else None,
                            "sector": sector_of(cid) if cid else None, "employer_type": etype,
                            "role": role, "role_family": family,
-                           "seniority_level": level})
+                           "seniority_level": level,
+                           # fix F07: the sector or the role family rests on an AI answer no person has confirmed
+                           "_ai_sector": bool(cid) and master.ai_unverified(m.company[cid]),
+                           "_ai_role": bool(role_key) and family != "Founder"
+                                       and master.ai_unverified(m.role_alias.get(role_key))})
         res.audit.append({"table": "alumni", "record_id": arid, "source_file": row["file"], "source_sheet": row["sheet"],
                           "source_row": row["row"], "raw_year": "", "raw_program": s(orig.get("program")), "raw_branch": "",
                           "raw_company": s(orig.get("company")), "raw_pay": "", "raw_batch": s(orig.get("batch")),
@@ -1024,7 +1065,9 @@ def build_summaries(res):
     for p in res.placements:
         # a student with two offers counts once in the batch, and once at each of the two companies
         y = p["graduating_year"]
-        by_year.setdefault(y, []).append(p["pay_lpa"])
+        # two pays (fix F05): the student counts once, at the higher pay
+        two = [x for x in (p["pay_lpa"], p.get("pay_lpa_2")) if x is not None]
+        by_year.setdefault(y, []).append(max(two) if two else None)
         for cid in (p["company_id"], p["company_id_2"]):
             if cid:
                 by_company.setdefault(cid, []).append(y)
@@ -1168,7 +1211,7 @@ README = [
     ("audit", "One line per record in the upload workbook, with its raw values as received (never a value typed in the sitting), where it came from, and every unused column."),
     ("How to decide", "Run the raw-data-cleanup skill. It shows each pending item and records the decision. Never edit master/ by hand."),
     ("Assumption: one row = one student", "Each placement row counts as one placed student. Identical rows are kept. A student listed on two rows (no student ID to tell) counts twice."),
-    ("Two companies in one cell", "The row is held. A person keeps the first, the second, or both. Both: one row, with the second company in company_id_2, company_name_2 and offer_type_2; the student counts once in the batch and once at each company (batch_summary students_with_two_offers). One pay for both: note 'Pay company not clear'. Two pays: a person gives the one the row keeps."),
+    ("Two companies in one cell", "The row is held. A person keeps the first, the second, or both. Both: one row, with the second company in company_id_2, company_name_2 and offer_type_2; the student counts once in the batch and once at each company (batch_summary students_with_two_offers). One pay for both: note 'Pay company not clear'. Two pays: a person gives each (pay_lpa for the first company, pay_lpa_2 for the second); the median and salary bands read the student once, at the higher pay."),
     ("Assumption: graduating year", "A two-year name such as 2022-23 means graduating year 2023. A single year is asked once."),
     ("Assumption: pay", "Pay is stored in LPA. Rupees per year are divided by 100000; rupees per month are multiplied by 12 and divided by 100000. Below 100000 a unit is never taken from the size of the numbers: it is stated in the file or confirmed by a person."),
     ("Salary bands", "A band includes its lower edge and excludes its upper edge: 4.0 falls in 4-6. A record "
@@ -1453,6 +1496,16 @@ def write_ops_log(run_dir, state, res, pass_reached):
     add("Run", "Pending held rows", len(res.pending_held), "Each must be decided before pass 2")
     add("Run", "AI answers to confirm", len(to_confirm),
         "Saved by an AI, used in the upload, not verified. They do not stop pass 2; a person approves or changes each")
+    # fix F07: how much of the upload's sector and role data is an AI estimate no person has confirmed
+    def share(n, total):
+        return "%d of %d rows (%s%%)" % (n, total, s(round(100.0 * n / total, 1))) if total else "0 rows"
+    pl, al = getattr(res, "placements", []), getattr(res, "alumni", [])
+    add("Run", "Sector: AI estimate, unverified (placements_clean)", share(sum(1 for r in pl if r.get("_ai_sector")), len(pl)),
+        "Rows whose sector comes from an AI answer no person has confirmed yet")
+    add("Run", "Sector: AI estimate, unverified (alumni_clean)", share(sum(1 for r in al if r.get("_ai_sector")), len(al)),
+        "Rows whose sector comes from an AI answer no person has confirmed yet")
+    add("Run", "Role family: AI estimate, unverified (alumni_clean)", share(sum(1 for r in al if r.get("_ai_role")), len(al)),
+        "Rows whose role and role family come from an AI answer no person has confirmed yet")
     add("Run", "New companies added to master, not confirmed", getattr(res, "auto_added", 0),
         "Rows in master/companies.csv with the note '%s'. Pass 1 saved them before a person saw them; check them "
         "before committing master/" % master.AUTO_ADDED_NOTE)

@@ -361,7 +361,7 @@ def apply_held(m, inst, held, decision, value, by):
             if k and not v:
                 raise DecisionError("'%s=' has no value" % k)
             # pay_confirmed=yes: the person confirms a typed pay that is outside the usual LPA range
-            if k and k not in ("year", "program", "branch", "company", "pay", "pay_confirmed", "record_id", "batch",
+            if k and k not in ("year", "program", "branch", "company", "pay", "pay2", "pay_confirmed", "record_id", "batch",
                                "designation", "keep", "place"):
                 raise DecisionError("Unknown field '%s'" % k)
             if k == "keep" and reason != "two_companies_in_cell":
@@ -369,6 +369,9 @@ def apply_held(m, inst, held, decision, value, by):
             if k == "keep" and v.lower() not in ("a", "b", "both"):
                 raise DecisionError("keep must be a (the first company), b (the second) or both (got '%s')" % v)
         fields = {k.strip().lower(): v.strip() for k, _, v in (kv.partition("=") for kv in value.split(";"))}
+        if "pay2" in fields and (fields.get("keep", "").lower() != "both" or "pay" not in fields):
+            # fix F05: pay2 is the second company's pay, so it goes with keep=both and the first company's pay
+            raise DecisionError("pay2= goes with keep=both and pay=: pay for the first company, pay2 for the second")
         if "place" in fields:
             # keep=a;place=yes: the other name is a place, not a company. It is saved to master/place_words.csv,
             # so a later cell like it is asked as one company instead of being held

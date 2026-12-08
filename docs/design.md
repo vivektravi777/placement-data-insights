@@ -71,7 +71,7 @@ Every row in the upload workbook is settled, so it has no status column. `pay_lp
 | 3 | Branches | `placements_clean` | `branch`, `pay_lpa`, `graduating_year` |
 | 4 | Salary bands and median | `batch_summary` | band count columns, `pay_median` |
 | 5 | Placement sector mix | `placements_clean` + `company_summary` | `company_id` -> `sector` |
-| 6 | Where alumni work | `alumni_clean` | `company_id`, `company_name`, `sector`, `employer_type` |
+| 6 | Where alumni work | `alumni_clean` | `company_id`, `company_name`, `sector` (colleges: sector `Education`; no employer: blank `company_id`. `employer_type` left the upload in 4.0.0, F06) |
 | 7 | Roles and seniority | `alumni_clean` | `role`, `role_family`, `seniority_level`, `branch`, `degree`, `program_group` |
 | 8 | Entrepreneurs | `alumni_clean` | `role_family` = Founder (`is_founder` dropped, P46) |
 | 9 | Courses beyond B.Tech | `alumni_clean` | `program_group`, `degree`, `degree_level` |
@@ -121,7 +121,7 @@ Limits of `placement_id`, stated plainly:
 |---|---|
 | No tag | One placed student, `offer_type` Placement (rule `offer_type_default`) |
 | `(P)`, `(P&I)` / `(PPO)`, `(I+PPO)` | Counts as a placement, `offer_type` Placement / PPO (P47). Tag kept in `audit.offer_note` |
-| Two companies in one cell | Held; the person keeps A, B, both (one row, second company in `company_id_2`, `company_name_2`, `offer_type_2`) or removes it. Never split into two rows (P46) |
+| Two companies in one cell | Held; the person keeps A, B, both (one row, second company in `company_id_2`, `company_name_2`, `offer_type_2`) or removes it. Never split into two rows (P46). Two pays with both kept: the person gives each, `pay_lpa` and `pay_lpa_2`; the tool only suggests the order written. The median and bands read the higher pay (F05, 4.0.0) |
 | Internship-only wording | `out_of_scope`, goes to `held_rows` |
 | `(I)` alone | Never read as internship. It can mean India, as in "... Software (I) Pvt. Ltd.". Goes to `review_queue` |
 | Any other bracket text | `review_queue` |

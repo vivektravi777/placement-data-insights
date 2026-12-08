@@ -1,7 +1,7 @@
 # Handoff: build skill-fixer F02, F03, F05 to F15
 
 Status: OPEN (gate cleared 2026-12-08: INS0001 run complete, P79)
-Written: 2026-12-08, from the output and master review thread
+Written: 2026-12-08, from the output and master review thread; updated 2026-12-08 after batches 1 and 2 (P79 to P81)
 Repo: `C:\Users\vivek\zobaze-projects\assignments\Univariety`, branch `master`
 Full detail of every fix: `docs/skill-fixer.md` (F05 to F15 written in that thread). This file is masked.
 
@@ -29,6 +29,13 @@ reported after each batch and Vivek's OK before the next.
 - Timing: "Finish the run first". Order: "Yes, this order". Thread: "Handoff, then fresh thread".
 - Commit of this review: "Claude commits on my word".
 
+Build thread (P79 to P81, popup choices):
+
+- Round 6 of INS0001: "F07 closes it". The run is complete; its handoff was deleted and its leftovers are below.
+- F14: "Point at tests/master" (the not-prefilled test); "Keep, add header check"; "CHANGELOG line only" (no version bump).
+- F05: "Person gives, tool suggests". F07: "Build the split". F06: "Yes, read counts only".
+- Each batch: "Commit, then ..." (he chose the commit each time). After batch 2: "Commit, then hand off".
+
 ## 3. Done
 
 - [x] Output review: five column doubts answered (company_id, sector, two offers, employer_type, role_family).
@@ -36,6 +43,9 @@ reported after each batch and Vivek's OK before the next.
 - [x] Repo review: `samples/` kept; workspace folder removable in two parts.
 - [x] F05 to F15 written in `docs/skill-fixer.md` with his words, the real cause (file and line) and the agreed fix.
 - [x] Tests measured 2026-12-08: plain run 192 tests, 8 failures, 1 error; step-16 harness 192 OK.
+- [x] Batch 1, F14 (commit 905a1eb): `tests/master/`; plain `python -m unittest discover -s tests` = 192 OK.
+- [x] Batch 2, F05 F06 F07 = raw-data-cleanup 4.0.0 (D94). 195 tests OK. Demo compare in
+      `skills/raw-data-cleanup-workspace/step-17/`: shared columns unchanged; only the intended differences.
 
 ## 4. Next (in order)
 
@@ -43,7 +53,7 @@ reported after each batch and Vivek's OK before the next.
    after the run is complete. Do not start batch 1 before he says the run is done.
 1. [x] (P80, D93: 192 OK, not committed yet) Batch 1, F14: starter master in `tests/master/`; tests copy it. Done = `python -m unittest discover -s tests`
    gives 192 OK with no harness. Touches `tests/` only, not the skill.
-2. Batch 2, upload columns: F05 (`pay_lpa_2`, higher pay in median and bands), F06 (drop `employer_type` from the
+2. [x] (P81, D94, 4.0.0: 195 OK, not committed yet) Batch 2, upload columns: F05 (`pay_lpa_2`, higher pay in median and bands), F06 (drop `employer_type` from the
    upload), F07 (first read the existing `run_summary` line "AI answers to confirm"; build only if it is not enough).
 3. Batch 3, master lists: F10 (test, then drop `program_group` from `branches.csv` if unused), F11 (remove the general
    row `computer engineering`; save INS0001's own answer first if its files use it), F12 (confirm before adding a new
@@ -100,6 +110,12 @@ No code, skill file, master list or setup was changed in the review thread.
 - F08: does Univariety's platform accept extra columns, and how does it identify a company? A question for Univariety.
 
 ## 7. Do NOT assume
+
+- Tests now run plainly (`python -m unittest discover -s tests`); the step-16 harness is no longer needed. A change to
+  a master list's columns must be made in `tests/master/` too (a test checks the headings).
+- INS0001's delivered upload still has the 3.5.x columns (no `pay_lpa_2`, still `employer_type`). It is rerun only
+  after all batches (Next 6), and only when Vivek calls the skill.
+- Seniority has no "AI estimate" line of its own (his ruling named sectors and roles); it stays in the count line.
 
 - The INS0001 handoff's "Next 1" (his review of the output workbooks, P78) was done in this thread. That file was not
   updated; tick it there when the run handoff is next touched.
